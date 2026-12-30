@@ -43,12 +43,14 @@
 
 html {
   scroll-behavior: smooth;
+  overflow-x: hidden;
 }
 
 body {
   background-color: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans);
+  overflow-x: hidden;
   transition: background-color 0.2s ease, color 0.2s ease;
 }
 
@@ -60,14 +62,34 @@ h4,
   font-family: var(--font-heading);
 }
 
-/* KaTeX responsive and dark-mode refinements */
+/* KaTeX responsive and dark-mode refinements (กันสมการล้นจอมือถือ 360px) */
+.math-content,
+.math-display-block {
+  max-width: 100%;
+  overflow-wrap: break-word;
+}
+
 .katex-display {
   margin: 0.75rem 0;
+  max-width: 100%;
   overflow-x: auto;
   overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
   padding: 0.5rem 0.25rem;
 }
 
+.math-inline {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
 .katex {
-  font-size: 1.08em;
+  font-size: 1.05em;
+}
+
+@media (max-width: 480px) {
+  .katex {
+    font-size: 0.96em;
+  }
 }

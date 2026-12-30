@@ -66,25 +66,25 @@ function ActiveNavLinks() {
 export function Navbar() {
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-surface/85 backdrop-blur-md">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-2.5 sm:gap-3 sm:px-6 sm:py-3">
         <Link
           href="/"
-          className="flex items-center gap-2.5 text-foreground transition-opacity hover:opacity-90"
+          className="flex min-w-0 items-center gap-2 text-foreground transition-opacity hover:opacity-90 sm:gap-2.5"
         >
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent text-white shadow-sm">
             <Calculator className="h-5 w-5" aria-hidden="true" />
           </span>
-          <div className="flex flex-col leading-tight">
-            <span className="font-heading text-base font-semibold tracking-tight sm:text-lg">
+          <div className="flex min-w-0 flex-col leading-tight">
+            <span className="truncate font-heading text-sm font-semibold tracking-tight sm:text-lg">
               คณิตศาสตร์ Byครูลัยลา
             </span>
-            <span className="hidden text-xs text-muted md:block">
+            <span className="hidden truncate text-xs text-muted md:block">
               ห้องเรียนออนไลน์ ม.1–ม.6 • นำร่อง ม.2 &amp; ม.6
             </span>
           </div>
         </Link>
 
-        <div className="flex items-center gap-1.5 sm:gap-2">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
           <Suspense fallback={<NavLinks activePath={null} />}>
             <ActiveNavLinks />
           </Suspense>

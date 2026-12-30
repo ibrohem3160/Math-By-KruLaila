@@ -369,9 +369,9 @@ export function YouTubeCheckpointPlayer({
             role="dialog"
             aria-modal="true"
             aria-label="คำถามเช็กความเข้าใจระหว่างบทเรียน"
-            className="absolute inset-0 z-20 flex items-center justify-center bg-slate-950/85 p-3 backdrop-blur-xs sm:p-6 overflow-y-auto"
+            className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/85 p-3 backdrop-blur-xs sm:absolute sm:z-20 sm:p-6"
           >
-            <div className="my-auto w-full max-w-xl rounded-2xl border border-border bg-surface p-5 shadow-xl sm:p-6">
+            <div className="my-auto max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-border bg-surface p-4 shadow-xl sm:p-6">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-3 py-1 text-xs font-semibold text-accent">
                   <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />

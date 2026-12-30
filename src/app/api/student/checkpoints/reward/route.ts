@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest, connection } from "next/server";
+import { cookies } from "next/headers";
 import { getVerifiedStudentSession } from "@/lib/auth/student";
 import {
   createServiceRoleClient,
@@ -7,6 +8,7 @@ import {
 import { parseCheckpoints } from "@/lib/curriculum";
 
 const NO_CACHE = { "Cache-Control": "no-store, max-age=0" };
+const CHECKPOINT_COOKIE = "krulaila_cp_done";
 
 export async function POST(request: NextRequest) {
   await connection();
@@ -89,6 +91,31 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  // ป้องกันการกดรับ EXP ซ้ำสำหรับ Checkpoint เดิมภายในเบราว์เซอร์เดียวกัน
+  const cookieStore = await cookies();
+  const cpKey = `${session.student.id}:${lessonId}:${checkpointId}`;
+  const rawDone = cookieStore.get(CHECKPOINT_COOKIE)?.value ?? "";
+  const doneSet = new Set(
+    rawDone
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean)
+  );
+
+  if (doneSet.has(cpKey)) {
+    return NextResponse.json(
+      {
+        ok: true,
+        correct: true,
+        already_claimed: true,
+        exp_awarded: 0,
+        total_exp: session.student.exp_points,
+        explanation_latex: checkpoint.explanation_latex ?? null,
+      },
+      { status: 200, headers: NO_CACHE }
+    );
+  }
+
   const rewardExp = Math.min(50, Math.max(1, checkpoint.exp_reward));
   const nextExp = session.student.exp_points + rewardExp;
 
@@ -104,7 +131,10 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  return NextResponse.json(
+  doneSet.add(cpKey);
+  const nextCookieVal = Array.from(doneSet).slice(-60).join(",");
+
+  const response = NextResponse.json(
     {
       ok: true,
       correct: true,
@@ -114,4 +144,14 @@ export async function POST(request: NextRequest) {
     },
     { status: 200, headers: NO_CACHE }
   );
+
+  response.cookies.set(CHECKPOINT_COOKIE, nextCookieVal, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: 60 * 60 * 24 * 30,
+  });
+
+  return response;
 }

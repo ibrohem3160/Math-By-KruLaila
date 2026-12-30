@@ -163,9 +163,15 @@ export async function POST(request: NextRequest) {
   }
 
   const prefix = typeof body.prefix === "string" ? body.prefix.trim() : "";
-  if (!prefix) {
+  if (
+    !prefix ||
+    prefix.startsWith("/") ||
+    prefix.includes("..") ||
+    prefix.includes("\\") ||
+    !/^[a-zA-Z0-9_\-/]+$/.test(prefix)
+  ) {
     return NextResponse.json(
-      { error: "กรุณาระบุโฟลเดอร์ (prefix) ที่ต้องการล้างไฟล์รูป" },
+      { error: "รูปแบบโฟลเดอร์ (prefix) ไม่ถูกต้องหรือไม่ปลอดภัย" },
       { status: 400, headers: NO_CACHE }
     );
   }

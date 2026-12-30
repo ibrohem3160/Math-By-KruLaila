@@ -68,9 +68,9 @@ export default function HomePage() {
       {/* Hero Section */}
       <section className="grid items-center gap-8 lg:grid-cols-12">
         <div className="space-y-6 lg:col-span-7">
-          <div className="inline-flex items-center gap-2 rounded-full border border-accent/25 bg-accent-soft px-3.5 py-1.5 text-xs font-semibold text-accent">
+          <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
             <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-            Sprint 5: ปพ.5 / วPA Reports, Profile, Leaderboard &amp; Rewards พร้อมใช้งาน
+            พร้อมนำร่องใช้งานจริง เทอม 2/2569 (ครบ Sprint 0–6)
           </div>
 
           <h1 className="font-heading text-3xl font-bold leading-tight tracking-tight text-foreground sm:text-5xl">

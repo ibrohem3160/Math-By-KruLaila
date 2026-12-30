@@ -589,7 +589,7 @@ export function StudentExamClient({
                 key={q.question_id}
                 type="button"
                 onClick={() => setCurrentIndex(idx)}
-                className={`h-9 w-9 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                className={`h-10 min-w-10 rounded-xl px-2 text-xs font-bold transition-colors cursor-pointer sm:h-9 sm:w-9 sm:min-w-9 ${
                   isCurrent
                     ? "bg-accent text-white shadow-xs"
                     : answered
@@ -604,7 +604,7 @@ export function StudentExamClient({
         </div>
 
         {/* One-by-One Question Card */}
-        <section className="rounded-2xl border border-border bg-surface p-6 shadow-xs sm:p-8">
+        <section className="rounded-2xl border border-border bg-surface p-4 shadow-xs sm:p-8">
           <div className="flex items-center justify-between text-xs text-muted">
             <span className="font-semibold text-accent">
               ข้อที่ {currentIndex + 1} จาก {activeQuestions.length}
@@ -612,7 +612,7 @@ export function StudentExamClient({
             <span>{currentQuestion.points} คะแนน</span>
           </div>
 
-          <div className="mt-4 text-base font-medium leading-relaxed text-foreground sm:text-lg">
+          <div className="mt-4 max-w-full overflow-x-auto text-base font-medium leading-relaxed text-foreground sm:text-lg">
             <MathRenderer content={currentQuestion.prompt_latex} />
           </div>
 
@@ -647,7 +647,7 @@ export function StudentExamClient({
                         }));
                         scheduleAutoSave(currentQuestion.question_id, nextResp, true);
                       }}
-                      className={`flex items-center gap-3 rounded-xl border px-4 py-3.5 text-left text-sm transition-colors cursor-pointer ${
+                      className={`flex min-h-[48px] w-full items-center gap-3 overflow-x-auto rounded-xl border px-3.5 py-3 text-left text-sm transition-colors cursor-pointer sm:px-4 sm:py-3.5 ${
                         isSelected
                           ? "border-accent bg-accent-soft/75 text-foreground shadow-xs"
                           : "border-border bg-background text-foreground hover:border-accent/40 hover:bg-surface-muted"
@@ -662,7 +662,9 @@ export function StudentExamClient({
                       >
                         {choiceLetters[idx] ?? idx + 1}
                       </span>
-                      <MathRenderer content={choice.label_latex} />
+                      <div className="min-w-0 flex-1 overflow-x-auto">
+                        <MathRenderer content={choice.label_latex} />
+                      </div>
                     </button>
                   );
                 })}
