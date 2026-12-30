@@ -2,18 +2,33 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BookOpenCheck, Users } from "lucide-react";
+import {
+  BookOpenCheck,
+  ClipboardList,
+  Radio,
+  Users,
+} from "lucide-react";
 
 const ADMIN_TABS = [
   {
     href: "/admin/students",
-    label: "จัดการนักเรียน & ปีการศึกษา",
+    label: "นักเรียน & ปีการศึกษา",
     icon: Users,
   },
   {
     href: "/admin/curriculum",
-    label: "หลักสูตร ตัวชี้วัด & บทเรียน",
+    label: "หลักสูตร & บทเรียน",
     icon: BookOpenCheck,
+  },
+  {
+    href: "/admin/exams",
+    label: "คลังข้อสอบ",
+    icon: ClipboardList,
+  },
+  {
+    href: "/admin/exam-control",
+    label: "ห้องควบคุมการสอบ Realtime",
+    icon: Radio,
   },
 ];
 
@@ -31,7 +46,7 @@ export function AdminSubNav() {
           <Link
             key={href}
             href={href}
-            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${
+            className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-semibold transition-colors ${
               isActive
                 ? "bg-accent text-white shadow-xs"
                 : "text-muted hover:bg-surface-muted hover:text-foreground"

@@ -19,6 +19,7 @@ import {
   getCrossGradeLibraryEnabled,
   getSubjectsWithPublishedLessons,
 } from "@/lib/curriculum-server";
+import { getClassroomExamSessionsForStudent } from "@/lib/exam-server";
 import { formatSubjectType } from "@/lib/curriculum";
 import { StudentShellHeader } from "@/components/student/StudentShellHeader";
 
@@ -42,12 +43,20 @@ async function DashboardContent() {
   const student = session.student;
   const gradeLevel = student.classroom?.grade_level;
 
-  const [crossGradeEnabled, subjects] = await Promise.all([
+  const [crossGradeEnabled, subjects, examSessions] = await Promise.all([
     getCrossGradeLibraryEnabled(),
     gradeLevel
       ? getSubjectsWithPublishedLessons({ gradeLevel })
       : Promise.resolve([]),
+    getClassroomExamSessionsForStudent(student),
   ]);
+
+  const sessionsByLesson = new Map<string, typeof examSessions>();
+  for (const s of examSessions) {
+    const list = sessionsByLesson.get(s.lesson_id) ?? [];
+    list.push(s);
+    sessionsByLesson.set(s.lesson_id, list);
+  }
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6 sm:py-10">
@@ -55,6 +64,76 @@ async function DashboardContent() {
         student={student}
         crossGradeLibraryEnabled={crossGradeEnabled}
       />
+
+      {/* Open / Active Classroom Exams */}
+      {examSessions.length > 0 ? (
+        <section className="rounded-2xl border-2 border-emerald-500/30 bg-surface p-5 shadow-xs sm:p-6">
+          <div className="flex items-center gap-2">
+            <ClipboardCheck className="h-5 w-5 text-emerald-500" />
+            <h2 className="font-heading text-lg font-bold text-foreground">
+              ห้องสอบที่เปิดให้ห้องเรียนของคุณ ({examSessions.length} รายการ)
+            </h2>
+          </div>
+
+          <div className="mt-4 grid gap-3 md:grid-cols-2">
+            {examSessions.map((sess) => (
+              <div
+                key={sess.session_id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-background p-4"
+              >
+                <div>
+                  <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                    <span
+                      className={`rounded-md px-2 py-0.5 font-bold uppercase ${
+                        sess.exam_type === "post"
+                          ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                          : "bg-sky-500/15 text-sky-700 dark:text-sky-300"
+                      }`}
+                    >
+                      {sess.exam_type === "post" ? "Post-test" : "Pre-test"}
+                    </span>
+                    {sess.is_open ? (
+                      <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 font-semibold text-emerald-700 dark:text-emerald-300">
+                        กำลังเปิดสอบ
+                      </span>
+                    ) : (
+                      <span className="rounded-full bg-surface-muted px-2 py-0.5 text-muted">
+                        ปิดรับคำตอบแล้ว
+                      </span>
+                    )}
+                    {sess.reveal_answers ? (
+                      <span className="rounded-full bg-accent-soft px-2 py-0.5 font-semibold text-accent">
+                        เปิดเฉลยแล้ว
+                      </span>
+                    ) : null}
+                  </div>
+                  <p className="mt-1.5 font-heading text-sm font-bold text-foreground">
+                    {sess.exam_title}
+                  </p>
+                  <p className="mt-0.5 text-xs text-muted">
+                    {sess.questions_count} ข้อ • {sess.time_limit_min} นาที
+                    {sess.attempts_count > 0
+                      ? ` • คะแนนสูงสุด: ${sess.best_score}`
+                      : ""}
+                  </p>
+                </div>
+
+                <Link
+                  href={`/exams/${sess.session_id}`}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
+                >
+                  {sess.has_in_progress
+                    ? "ทำข้อสอบต่อ"
+                    : sess.attempts_count > 0
+                      ? "ดูผลสอบ / เฉลย"
+                      : "เข้าห้องสอบ"}
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
 
       <section className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -189,10 +268,20 @@ async function DashboardContent() {
                         </div>
 
                         <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
-                          <span className="inline-flex items-center gap-1 text-xs text-muted">
-                            <ClipboardCheck className="h-3.5 w-3.5 text-emerald-500" />
-                            สอบ Pre/Post ปพ.5 (Sprint 3)
-                          </span>
+                          {(sessionsByLesson.get(lesson.id)?.length ?? 0) > 0 ? (
+                            <Link
+                              href={`/exams/${sessionsByLesson.get(lesson.id)![0].session_id}`}
+                              className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600 hover:underline dark:text-emerald-400"
+                            >
+                              <ClipboardCheck className="h-3.5 w-3.5" />
+                              เข้าทำข้อสอบ ปพ.5 ({sessionsByLesson.get(lesson.id)!.length})
+                            </Link>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 text-xs text-muted">
+                              <ClipboardCheck className="h-3.5 w-3.5 text-muted" />
+                              ยังไม่มีห้องสอบเปิด
+                            </span>
+                          )}
 
                           <Link
                             href={`/lessons/${lesson.id}`}

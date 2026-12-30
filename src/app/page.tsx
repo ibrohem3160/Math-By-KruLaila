@@ -70,7 +70,7 @@ export default function HomePage() {
         <div className="space-y-6 lg:col-span-7">
           <div className="inline-flex items-center gap-2 rounded-full border border-accent/25 bg-accent-soft px-3.5 py-1.5 text-xs font-semibold text-accent">
             <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-            Sprint 2: Curriculum, OBEC Indicators &amp; Hybrid Learning UI พร้อมใช้งาน
+            Sprint 3: Exam Engine &amp; Realtime Anti-Cheating พร้อมใช้งาน
           </div>
 
           <h1 className="font-heading text-3xl font-bold leading-tight tracking-tight text-foreground sm:text-5xl">

@@ -10,6 +10,7 @@ import {
   getCrossGradeLibraryEnabled,
   getLessonById,
 } from "@/lib/curriculum-server";
+import { getClassroomExamSessionsForStudent } from "@/lib/exam-server";
 import { LessonViewClient } from "@/components/lesson/LessonViewClient";
 
 export const metadata: Metadata = {
@@ -94,12 +95,20 @@ async function LessonPageContent({ params, searchParams }: LessonPageProps) {
   const isCrossGradeMode =
     isStudent && (isDifferentGrade || query.mode === "library");
 
+  const lessonExamSessions =
+    isStudent && !isCrossGradeMode
+      ? await getClassroomExamSessionsForStudent(studentSession.student, {
+          lessonId: lesson.id,
+        })
+      : [];
+
   return (
     <LessonViewClient
       lesson={lesson}
       viewerRole={isStudent ? "student" : "admin"}
       initialExpPoints={isStudent ? studentSession.student.exp_points : 0}
       isCrossGradeMode={isCrossGradeMode}
+      examSessions={lessonExamSessions}
     />
   );
 }

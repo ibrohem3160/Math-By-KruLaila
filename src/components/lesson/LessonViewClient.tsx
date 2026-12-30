@@ -25,12 +25,14 @@ import {
   type LessonRecord,
 } from "@/lib/curriculum";
 import { YouTubeCheckpointPlayer } from "./YouTubeCheckpointPlayer";
+import type { StudentSessionSummary } from "@/lib/exam-server";
 
 interface LessonViewClientProps {
   lesson: LessonRecord;
   viewerRole: "student" | "admin";
   initialExpPoints: number;
   isCrossGradeMode: boolean;
+  examSessions?: StudentSessionSummary[];
 }
 
 export function LessonViewClient({
@@ -38,6 +40,7 @@ export function LessonViewClient({
   viewerRole,
   initialExpPoints,
   isCrossGradeMode,
+  examSessions = [],
 }: LessonViewClientProps) {
   const [expPoints, setExpPoints] = useState(initialExpPoints);
   const [activeVideoUrl, setActiveVideoUrl] = useState<string | null>(
@@ -381,10 +384,43 @@ export function LessonViewClient({
                 />
                 แบบทดสอบ Pre-test / Post-test (ปพ.5)
               </h2>
-              <p className="mt-2 text-xs leading-relaxed text-muted">
-                ระบบสอบป้องกันการลอก 3 ชั้น (รหัสห้องสอบ 4 หลัก + สุ่มตัวเลขรายบุคคล
-                + Auto-save เรียลไทม์) พร้อมเชื่อมต่อใน Sprint 3
-              </p>
+
+              {examSessions.length > 0 ? (
+                <div className="mt-3 space-y-2.5">
+                  {examSessions.map((sess) => (
+                    <div
+                      key={sess.session_id}
+                      className="rounded-xl border border-border bg-background p-3"
+                    >
+                      <p className="text-xs font-bold text-foreground">
+                        [{sess.exam_type === "post" ? "Post-test" : "Pre-test"}]{" "}
+                        {sess.exam_title}
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-muted">
+                        {sess.questions_count} ข้อ • {sess.time_limit_min} นาที
+                        {sess.attempts_count > 0
+                          ? ` • สูงสุด ${sess.best_score} คะแนน`
+                          : ""}
+                      </p>
+                      <Link
+                        href={`/exams/${sess.session_id}`}
+                        className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
+                      >
+                        {sess.has_in_progress
+                          ? "ทำข้อสอบต่อ"
+                          : sess.attempts_count > 0
+                            ? "ดูผลสอบ / สอบซ่อม"
+                            : "เข้าห้องสอบ"}
+                      </Link>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="mt-2 text-xs leading-relaxed text-muted">
+                  ขณะนี้ยังไม่มีรอบการสอบที่เปิดสำหรับบทเรียนนี้ในห้องของคุณ
+                  รอคุณครูลัยลาเปิดห้องสอบพร้อมรหัส 4 หลัก
+                </p>
+              )}
             </section>
           ) : null}
         </aside>
