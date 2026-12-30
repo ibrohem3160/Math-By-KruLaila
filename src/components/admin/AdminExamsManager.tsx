@@ -14,6 +14,7 @@ import {
   CheckCircle2,
   ClipboardList,
   Dices,
+  FileJson,
   ImageIcon,
   Loader2,
   LogOut,
@@ -41,6 +42,14 @@ import type {
   SubjectRecord,
 } from "@/lib/curriculum";
 import { AdminSubNav } from "./AdminSubNav";
+import { JsonBulkImportModal } from "./JsonBulkImportModal";
+import {
+  DIFFICULTY_META,
+  normalizeDifficultyLevel,
+  parseLevelMix,
+  type DifficultyLevel,
+  type LevelMixJson,
+} from "@/lib/difficulty";
 
 interface ExamListItem {
   id: string;
@@ -51,6 +60,7 @@ interface ExamListItem {
   time_limit_min: number;
   max_attempts: number;
   questions_count: number;
+  level_mix_json?: LevelMixJson | null;
   lessons:
     | {
         id: string;
@@ -105,6 +115,7 @@ interface QuestionFormState {
   prompt_latex: string;
   points: string;
   sort_order: string;
+  difficulty_level: DifficultyLevel;
   graph_image_url: string;
   param_template_raw: string;
   // MC fields
@@ -226,6 +237,7 @@ function createEmptyQuestionForm(nextOrder = 1): QuestionFormState {
     prompt_latex: "",
     points: "1",
     sort_order: String(nextOrder),
+    difficulty_level: 2,
     graph_image_url: "",
     param_template_raw: JSON.stringify({ vars: {}, computed: {} }, null, 2),
     choices: [
@@ -260,6 +272,7 @@ function questionToFormState(q: QuestionRecord): QuestionFormState {
     prompt_latex: q.prompt_latex,
     points: String(q.points ?? 1),
     sort_order: String(q.sort_order ?? 1),
+    difficulty_level: normalizeDifficultyLevel(q.difficulty_level),
     graph_image_url: q.graph_image_url ?? "",
     param_template_raw: JSON.stringify(
       q.param_template_json ?? { vars: {}, computed: {} },
@@ -314,6 +327,13 @@ export function AdminExamsManager({
   const [newExamTitle, setNewExamTitle] = useState("");
   const [newTimeLimit, setNewTimeLimit] = useState("20");
   const [newMaxAttempts, setNewMaxAttempts] = useState("2");
+  const [mixL1, setMixL1] = useState("0");
+  const [mixL2, setMixL2] = useState("0");
+  const [mixL3, setMixL3] = useState("0");
+  const [importModalOpen, setImportModalOpen] = useState(false);
+  const [editMixL1, setEditMixL1] = useState("0");
+  const [editMixL2, setEditMixL2] = useState("0");
+  const [editMixL3, setEditMixL3] = useState("0");
 
   // Question form + Live dynamic preview seed
   const [qForm, setQForm] = useState<QuestionFormState>(() =>
@@ -532,6 +552,11 @@ export function AdminExamsManager({
           title: newExamTitle.trim() || undefined,
           time_limit_min: Number(newTimeLimit) || 20,
           max_attempts: Number(newMaxAttempts) || (newExamType === "post" ? 2 : 1),
+          level_mix_json: parseLevelMix({
+            level_1: Number(mixL1) || 0,
+            level_2: Number(mixL2) || 0,
+            level_3: Number(mixL3) || 0,
+          }),
         }),
       });
       const data = (await res.json()) as { exam?: { id: string; title: string }; error?: string };
@@ -540,6 +565,9 @@ export function AdminExamsManager({
         return;
       }
       setNewExamTitle("");
+      setMixL1("0");
+      setMixL2("0");
+      setMixL3("0");
       showNotice("success", `สร้างชุดข้อสอบ "${data.exam.title}" เรียบร้อยแล้ว`);
       await reloadExams(data.exam.id);
       setQForm(createEmptyQuestionForm(1));
@@ -645,6 +673,7 @@ export function AdminExamsManager({
           graph_image_url: qForm.graph_image_url.trim() || null,
           points: Number(qForm.points) || 1,
           sort_order: Number(qForm.sort_order) || activeQuestions.length + 1,
+          difficulty_level: qForm.difficulty_level,
         }),
       });
 
@@ -734,6 +763,14 @@ export function AdminExamsManager({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setImportModalOpen(true)}
+            className="inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-white hover:bg-accent-hover cursor-pointer"
+          >
+            <FileJson className="h-4 w-4" aria-hidden="true" />
+            Import ข้อสอบ (JSON)
+          </button>
           <Link
             href="/admin/exam-control"
             className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700"
@@ -752,6 +789,25 @@ export function AdminExamsManager({
           </button>
         </div>
       </div>
+
+      <JsonBulkImportModal
+        open={importModalOpen}
+        onClose={() => setImportModalOpen(false)}
+        contextLabel={
+          selectedExam
+            ? `รองรับทั้งวาง questions[] เข้าชุด "${selectedExam.title || "ที่เลือก"}" หรือวางบทเรียน+ชุดข้อสอบครบชุด`
+            : "สร้างบทเรียนและชุดข้อสอบพร้อมระดับความยาก 1–3 จาก JSON"
+        }
+        targetExamId={selectedExamId || null}
+        targetSubjectId={selectedSubjectId || null}
+        onImported={async (summaryText) => {
+          showNotice("success", summaryText);
+          await reloadExams(selectedExamId || undefined);
+          if (selectedExamId) {
+            await reloadQuestions(selectedExamId);
+          }
+        }}
+      />
 
       <AdminSubNav />
 
@@ -904,6 +960,53 @@ export function AdminExamsManager({
               />
             </div>
 
+            <div className="rounded-xl border border-border bg-background p-3">
+              <p className="text-[11px] font-semibold text-foreground">
+                สัดส่วนสุ่มข้อสอบตามระดับความยาก (ใส่ 0 ทุกช่อง = ใช้ทุกข้อ)
+              </p>
+              <div className="mt-2 grid grid-cols-3 gap-2">
+                <div>
+                  <label className="mb-0.5 block text-[10px] text-muted">
+                    L1 ปูพื้นฐาน
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={50}
+                    value={mixL1}
+                    onChange={(e) => setMixL1(e.target.value)}
+                    className="w-full rounded-lg border border-border bg-surface px-2 py-1.5 text-xs text-foreground"
+                  />
+                </div>
+                <div>
+                  <label className="mb-0.5 block text-[10px] text-muted">
+                    L2 มาตรฐาน
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={50}
+                    value={mixL2}
+                    onChange={(e) => setMixL2(e.target.value)}
+                    className="w-full rounded-lg border border-border bg-surface px-2 py-1.5 text-xs text-foreground"
+                  />
+                </div>
+                <div>
+                  <label className="mb-0.5 block text-[10px] text-muted">
+                    L3 ท้าทาย
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={50}
+                    value={mixL3}
+                    onChange={(e) => setMixL3(e.target.value)}
+                    className="w-full rounded-lg border border-border bg-surface px-2 py-1.5 text-xs text-foreground"
+                  />
+                </div>
+              </div>
+            </div>
+
             <button
               type="submit"
               disabled={!newLessonId || busyAction === "create-exam"}
@@ -962,6 +1065,10 @@ export function AdminExamsManager({
                       onClick={() => {
                         setSelectedExamId(exam.id);
                         setQForm(createEmptyQuestionForm(1));
+                        const mx = parseLevelMix(exam.level_mix_json);
+                        setEditMixL1(String(mx?.level_1 ?? 0));
+                        setEditMixL2(String(mx?.level_2 ?? 0));
+                        setEditMixL3(String(mx?.level_3 ?? 0));
                       }}
                       className="flex-1 text-left cursor-pointer"
                     >
@@ -992,6 +1099,12 @@ export function AdminExamsManager({
                       <p className="mt-0.5 text-xs text-muted">
                         {exam.questions_count} ข้อ • {exam.time_limit_min} นาที •
                         ทำได้สูงสุด {exam.max_attempts} รอบ
+                        {(() => {
+                          const mx = parseLevelMix(exam.level_mix_json);
+                          return mx
+                            ? ` • สุ่ม L1:${mx.level_1} / L2:${mx.level_2} / L3:${mx.level_3}`
+                            : "";
+                        })()}
                       </p>
                     </button>
 
@@ -1033,6 +1146,85 @@ export function AdminExamsManager({
               </button>
             </div>
 
+            <div className="mt-3 rounded-xl border border-border bg-background p-3 space-y-2">
+              <div className="text-[11px] font-semibold text-foreground">
+                สัดส่วนสุ่มของชุดนี้ (รวมข้อที่มี: L1={activeQuestions.filter((q) => normalizeDifficultyLevel(q.difficulty_level) === 1).length}, L2={activeQuestions.filter((q) => normalizeDifficultyLevel(q.difficulty_level) === 2).length}, L3={activeQuestions.filter((q) => normalizeDifficultyLevel(q.difficulty_level) === 3).length})
+              </div>
+              <div className="grid grid-cols-3 gap-1.5">
+                <input
+                  type="number"
+                  min={0}
+                  max={50}
+                  aria-label="สุ่ม Level 1"
+                  placeholder="L1"
+                  value={editMixL1}
+                  onChange={(e) => setEditMixL1(e.target.value)}
+                  className="w-full rounded-lg border border-border bg-surface px-2 py-1 text-xs text-foreground"
+                />
+                <input
+                  type="number"
+                  min={0}
+                  max={50}
+                  aria-label="สุ่ม Level 2"
+                  placeholder="L2"
+                  value={editMixL2}
+                  onChange={(e) => setEditMixL2(e.target.value)}
+                  className="w-full rounded-lg border border-border bg-surface px-2 py-1 text-xs text-foreground"
+                />
+                <input
+                  type="number"
+                  min={0}
+                  max={50}
+                  aria-label="สุ่ม Level 3"
+                  placeholder="L3"
+                  value={editMixL3}
+                  onChange={(e) => setEditMixL3(e.target.value)}
+                  className="w-full rounded-lg border border-border bg-surface px-2 py-1 text-xs text-foreground"
+                />
+              </div>
+              <button
+                type="button"
+                disabled={busyAction === "save-mix"}
+                onClick={async () => {
+                  setBusyAction("save-mix");
+                  try {
+                    const mixObj = parseLevelMix({
+                      level_1: Number(editMixL1) || 0,
+                      level_2: Number(editMixL2) || 0,
+                      level_3: Number(editMixL3) || 0,
+                    });
+                    const res = await fetch("/api/admin/exams", {
+                      method: "PATCH",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        id: selectedExam.id,
+                        exam_type: selectedExam.exam_type,
+                        time_limit_min: selectedExam.time_limit_min,
+                        max_attempts: selectedExam.max_attempts,
+                        level_mix_json: mixObj,
+                      }),
+                    });
+                    if (!res.ok) {
+                      showNotice("error", "บันทึกสัดส่วนสุ่มไม่สำเร็จ");
+                      return;
+                    }
+                    showNotice(
+                      "success",
+                      mixObj
+                        ? `บันทึกสัดส่วนสุ่ม L1:${mixObj.level_1} / L2:${mixObj.level_2} / L3:${mixObj.level_3} แล้ว`
+                        : "ตั้งค่าให้ใช้ข้อสอบทุกข้อแล้ว"
+                    );
+                    await reloadExams(selectedExam.id);
+                  } finally {
+                    setBusyAction(null);
+                  }
+                }}
+                className="w-full rounded-lg bg-accent-soft px-2.5 py-1.5 text-[11px] font-semibold text-accent hover:bg-accent/20 cursor-pointer"
+              >
+                บันทึกสัดส่วนสุ่มข้อสอบ
+              </button>
+            </div>
+
             <div className="mt-3 space-y-2">
               {loadingQuestions ? (
                 <p className="text-sm text-muted">กำลังโหลดคำถาม...</p>
@@ -1041,44 +1233,53 @@ export function AdminExamsManager({
                   ยังไม่มีคำถามในชุดนี้ เพิ่มข้อแรกทางด้านขวาได้เลย
                 </p>
               ) : (
-                activeQuestions.map((q, idx) => (
-                  <div
-                    key={q.id}
-                    className={`rounded-xl border p-3 transition-colors ${
-                      qForm.id === q.id
-                        ? "border-accent bg-accent-soft/60"
-                        : "border-border bg-background hover:bg-surface-muted"
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setQForm(questionToFormState(q))}
-                        className="flex-1 text-left cursor-pointer"
-                      >
-                        <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                          <span className="rounded bg-surface-muted px-1.5 py-0.5 font-bold text-foreground">
-                            ข้อ {idx + 1}
-                          </span>
-                          <span className="rounded bg-accent-soft px-1.5 py-0.5 font-medium text-accent">
-                            {qTypeLabels[q.q_type]}
-                          </span>
-                          <span className="text-muted">{q.points} คะแนน</span>
-                        </div>
-                        <p className="mt-1.5 line-clamp-2 text-xs text-foreground">
-                          {q.prompt_latex}
-                        </p>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteQuestion(q)}
-                        className="rounded-lg p-1 text-muted hover:text-red-500 cursor-pointer"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
+                activeQuestions.map((q, idx) => {
+                  const lvl = normalizeDifficultyLevel(q.difficulty_level);
+                  const meta = DIFFICULTY_META[lvl];
+                  return (
+                    <div
+                      key={q.id}
+                      className={`rounded-xl border p-3 transition-colors ${
+                        qForm.id === q.id
+                          ? "border-accent bg-accent-soft/60"
+                          : "border-border bg-background hover:bg-surface-muted"
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setQForm(questionToFormState(q))}
+                          className="flex-1 text-left cursor-pointer"
+                        >
+                          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                            <span className="rounded bg-surface-muted px-1.5 py-0.5 font-bold text-foreground">
+                              ข้อ {idx + 1}
+                            </span>
+                            <span
+                              className={`rounded-full border px-1.5 py-0.5 font-semibold ${meta.badgeClass}`}
+                            >
+                              L{lvl}
+                            </span>
+                            <span className="rounded bg-accent-soft px-1.5 py-0.5 font-medium text-accent">
+                              {qTypeLabels[q.q_type]}
+                            </span>
+                            <span className="text-muted">{q.points} คะแนน</span>
+                          </div>
+                          <p className="mt-1.5 line-clamp-2 text-xs text-foreground">
+                            {q.prompt_latex}
+                          </p>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteQuestion(q)}
+                          className="rounded-lg p-1 text-muted hover:text-red-500 cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                ))
+                  );
+                })
               )}
             </div>
           </section>
@@ -1106,7 +1307,7 @@ export function AdminExamsManager({
 
             <form onSubmit={handleSaveQuestion} className="mt-4 space-y-4">
               <div className="grid gap-3 sm:grid-cols-12">
-                <div className="sm:col-span-5">
+                <div className="sm:col-span-4">
                   <label className="mb-1 block text-xs font-medium text-muted">
                     รูปแบบข้อสอบ
                   </label>
@@ -1129,6 +1330,26 @@ export function AdminExamsManager({
 
                 <div className="sm:col-span-3">
                   <label className="mb-1 block text-xs font-medium text-muted">
+                    ระดับความยาก
+                  </label>
+                  <select
+                    value={qForm.difficulty_level}
+                    onChange={(e) =>
+                      setQForm((p) => ({
+                        ...p,
+                        difficulty_level: normalizeDifficultyLevel(e.target.value),
+                      }))
+                    }
+                    className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground"
+                  >
+                    <option value={1}>L1 • ปูพื้นฐาน</option>
+                    <option value={2}>L2 • มาตรฐาน สสวท.</option>
+                    <option value={3}>L3 • ท้าทาย/ติวสอบ</option>
+                  </select>
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label className="mb-1 block text-xs font-medium text-muted">
                     คะแนนเต็ม
                   </label>
                   <input
@@ -1143,10 +1364,10 @@ export function AdminExamsManager({
                   />
                 </div>
 
-                <div className="sm:col-span-4">
+                <div className="sm:col-span-3">
                   <label className="mb-1 flex items-center gap-1 text-xs font-medium text-muted">
                     <ImageIcon className="h-3.5 w-3.5" />
-                    URL รูปกราฟ/เรขาคณิต (ถ้ามี)
+                    URL รูปกราฟ
                   </label>
                   <input
                     type="url"

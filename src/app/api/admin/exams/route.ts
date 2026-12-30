@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest, connection } from "next/server";
 import { requireAdminApi } from "@/lib/auth/admin";
+import { parseLevelMix } from "@/lib/difficulty";
 
 const NO_CACHE = { "Cache-Control": "no-store, max-age=0" };
 
@@ -22,6 +23,7 @@ export async function GET(request: NextRequest) {
       time_limit_min,
       max_attempts,
       questions_count,
+      level_mix_json,
       created_at,
       lessons (
         id,
@@ -76,6 +78,7 @@ export async function POST(request: NextRequest) {
     title?: unknown;
     time_limit_min?: unknown;
     max_attempts?: unknown;
+    level_mix_json?: unknown;
   };
   try {
     body = await request.json();
@@ -121,6 +124,7 @@ export async function POST(request: NextRequest) {
       time_limit_min: timeLimitMin,
       max_attempts: maxAttempts,
       questions_count: 0,
+      level_mix_json: parseLevelMix(body.level_mix_json),
     })
     .select("*")
     .single();
@@ -145,6 +149,7 @@ export async function PATCH(request: NextRequest) {
     title?: unknown;
     time_limit_min?: unknown;
     max_attempts?: unknown;
+    level_mix_json?: unknown;
   };
   try {
     body = await request.json();
@@ -181,6 +186,9 @@ export async function PATCH(request: NextRequest) {
   }
   if (typeof body.title === "string" && body.title.trim()) {
     updatePayload.title = body.title.trim();
+  }
+  if (body.level_mix_json !== undefined) {
+    updatePayload.level_mix_json = parseLevelMix(body.level_mix_json);
   }
 
   const { data, error } = await auth.db

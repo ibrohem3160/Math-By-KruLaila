@@ -11,6 +11,7 @@ import {
   type QuestionRecord,
   type RenderedParamsRecord,
 } from "@/lib/exam-engine";
+import { parseLevelMix, selectQuestionsByLevelMix } from "@/lib/difficulty";
 import { loadStudentExamState } from "@/lib/exam-server";
 
 const NO_CACHE = { "Cache-Control": "no-store, max-age=0" };
@@ -59,7 +60,8 @@ export async function POST(
       exams (
         id,
         exam_type,
-        max_attempts
+        max_attempts,
+        level_mix_json
       )
     `
     )
@@ -165,9 +167,17 @@ export async function POST(
     );
   }
 
-  // สุ่มลำดับข้อ สุ่มลำดับตัวเลือก และสุ่มตัวเลข Dynamic Math Parameters รายบุคคล
-  const shuffledQuestions = shuffleWithSeed(
+  // เลือกข้อสอบตามสัดส่วนความยาก (level_mix_json) แล้วสุ่มลำดับข้อ/ตัวเลือก/ตัวเลขรายบุคคล
+  const levelMix = parseLevelMix(
+    (examInfo as { level_mix_json?: unknown }).level_mix_json
+  );
+  const selectedQuestions = selectQuestionsByLevelMix(
     questions,
+    levelMix,
+    `${newAttempt.id}:${auth.student.id}:mix`
+  );
+  const shuffledQuestions = shuffleWithSeed(
+    selectedQuestions,
     `${newAttempt.id}:${auth.student.id}:order`
   );
 

@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest, connection } from "next/server";
 import { requireAdminApi } from "@/lib/auth/admin";
 import type { QuestionType } from "@/lib/exam-engine";
+import { normalizeDifficultyLevel } from "@/lib/difficulty";
 
 const NO_CACHE = { "Cache-Control": "no-store, max-age=0" };
 const VALID_Q_TYPES = new Set<QuestionType>(["mc", "fill", "step", "photo"]);
@@ -70,6 +71,7 @@ interface QuestionPayloadBody {
   graph_image_url?: unknown;
   points?: unknown;
   sort_order?: unknown;
+  difficulty_level?: unknown;
 }
 
 function parseQuestionBody(body: QuestionPayloadBody) {
@@ -112,6 +114,7 @@ function parseQuestionBody(body: QuestionPayloadBody) {
       graph_image_url: graphImageUrl,
       points,
       sort_order: sortOrder,
+      difficulty_level: normalizeDifficultyLevel(body.difficulty_level),
     },
   };
 }

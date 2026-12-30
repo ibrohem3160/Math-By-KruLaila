@@ -24,7 +24,16 @@ import {
   toSafeHttpUrl,
   type LessonRecord,
 } from "@/lib/curriculum";
+import {
+  DIFFICULTY_META,
+  getLevelKey,
+  hasAnyLevelContent,
+  recommendDifficultyLevelFromPreTest,
+  type DifficultyLevel,
+} from "@/lib/difficulty";
+import { MathRenderer } from "@/components/MathRenderer";
 import { YouTubeCheckpointPlayer } from "./YouTubeCheckpointPlayer";
+import { LessonPracticePanel } from "./LessonPracticePanel";
 import type { StudentSessionSummary } from "@/lib/exam-server";
 
 interface LessonViewClientProps {
@@ -33,6 +42,7 @@ interface LessonViewClientProps {
   initialExpPoints: number;
   isCrossGradeMode: boolean;
   examSessions?: StudentSessionSummary[];
+  preTestScorePct?: number | null;
 }
 
 export function LessonViewClient({
@@ -41,7 +51,15 @@ export function LessonViewClient({
   initialExpPoints,
   isCrossGradeMode,
   examSessions = [],
+  preTestScorePct = null,
 }: LessonViewClientProps) {
+  const recommendedLevel = recommendDifficultyLevelFromPreTest(preTestScorePct);
+  const [selectedLevel, setSelectedLevel] = useState<DifficultyLevel>(
+    recommendedLevel ?? 2
+  );
+  const levelContent = lesson.content_by_level_json ?? {};
+  const showLevelSection = hasAnyLevelContent(levelContent);
+  const activeLevelData = levelContent[getLevelKey(selectedLevel)];
   const [expPoints, setExpPoints] = useState(initialExpPoints);
   const [activeVideoUrl, setActiveVideoUrl] = useState<string | null>(
     lesson.youtube_url
@@ -261,6 +279,135 @@ export function LessonViewClient({
               </div>
             </section>
           ) : null}
+
+          {/* 3-Level Adaptive Summary & Worked Examples */}
+          <section className="rounded-2xl border border-border bg-surface p-5 shadow-xs sm:p-6">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="flex items-center gap-2 font-heading text-base font-bold text-foreground sm:text-lg">
+                  <Sparkles className="h-5 w-5 text-accent" aria-hidden="true" />
+                  สรุปเนื้อหา &amp; ตัวอย่างโจทย์ 3 ระดับความยาก
+                </h2>
+                <p className="mt-1 text-xs text-muted">
+                  เลือกอ่านเนื้อหาให้เหมาะกับความพร้อมของตนเองได้ทันที
+                </p>
+              </div>
+              {recommendedLevel !== null && preTestScorePct !== null ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-accent/30 bg-accent-soft px-3 py-1 text-xs font-semibold text-accent">
+                  คะแนน Pre-test {preTestScorePct}% → แนะนำระดับ {recommendedLevel} (
+                  {DIFFICULTY_META[recommendedLevel].shortLabel})
+                </span>
+              ) : null}
+            </div>
+
+            {/* 3-Level Switcher Buttons */}
+            <div className="mt-4 grid gap-2 sm:grid-cols-3">
+              {([1, 2, 3] as DifficultyLevel[]).map((lvl) => {
+                const meta = DIFFICULTY_META[lvl];
+                const active = selectedLevel === lvl;
+                const isRecommended = recommendedLevel === lvl;
+                const hasData = Boolean(levelContent[getLevelKey(lvl)]);
+                return (
+                  <button
+                    key={lvl}
+                    type="button"
+                    onClick={() => setSelectedLevel(lvl)}
+                    className={`relative flex flex-col items-start rounded-xl border px-3.5 py-2.5 text-left transition-all cursor-pointer ${
+                      active
+                        ? meta.activeButtonClass
+                        : "border-border bg-background text-foreground hover:bg-surface-muted"
+                    }`}
+                  >
+                    <div className="flex w-full items-center justify-between gap-1.5">
+                      <span className="text-xs font-bold">
+                        [{meta.shortLabel}]
+                      </span>
+                      {isRecommended ? (
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                            active
+                              ? "bg-white/25 text-white"
+                              : "bg-accent text-white"
+                          }`}
+                        >
+                          แนะนำสำหรับคุณ
+                        </span>
+                      ) : null}
+                    </div>
+                    <span
+                      className={`mt-1 text-[11px] ${
+                        active ? "text-white/90" : "text-muted"
+                      }`}
+                    >
+                      {hasData ? meta.description : "ยังไม่มีเนื้อหาในระดับนี้"}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Active Level Content */}
+            <div className="mt-4 rounded-xl border border-border bg-background p-4 sm:p-5">
+              {activeLevelData ? (
+                <div className="space-y-4">
+                  {activeLevelData.title ? (
+                    <h3 className="font-heading text-sm font-bold text-foreground sm:text-base">
+                      {activeLevelData.title}
+                    </h3>
+                  ) : null}
+
+                  {activeLevelData.summary_latex ? (
+                    <div className="rounded-xl border border-border bg-surface p-4 text-sm leading-relaxed text-foreground whitespace-pre-line">
+                      <MathRenderer content={activeLevelData.summary_latex} />
+                    </div>
+                  ) : null}
+
+                  {activeLevelData.examples.length > 0 ? (
+                    <div className="space-y-3">
+                      <p className="text-xs font-bold text-muted">
+                        ตัวอย่างโจทย์ ({activeLevelData.examples.length})
+                      </p>
+                      {activeLevelData.examples.map((ex, idx) => (
+                        <div
+                          key={idx}
+                          className="rounded-xl border border-border bg-surface p-4 space-y-2"
+                        >
+                          <div className="text-xs font-bold text-accent">
+                            ตัวอย่างที่ {idx + 1}
+                          </div>
+                          {ex.prompt_latex ? (
+                            <div className="text-sm text-foreground">
+                              <MathRenderer content={ex.prompt_latex} />
+                            </div>
+                          ) : null}
+                          {ex.solution_latex ? (
+                            <div className="rounded-lg bg-surface-muted p-3 text-xs leading-relaxed text-foreground whitespace-pre-line sm:text-sm">
+                              <span className="font-semibold text-accent">
+                                วิธีทำ:{" "}
+                              </span>
+                              <MathRenderer content={ex.solution_latex} />
+                            </div>
+                          ) : null}
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+              ) : (
+                <div className="py-6 text-center text-xs text-muted">
+                  {showLevelSection
+                    ? `ยังไม่ได้เพิ่มเนื้อหาสำหรับระดับ ${selectedLevel} (${DIFFICULTY_META[selectedLevel].shortLabel}) ลองสลับดูระดับอื่นครับ`
+                    : "คุณครูยังไม่ได้เพิ่มเนื้อหาสรุป 3 ระดับสำหรับบทเรียนนี้ (สามารถนำเข้าผ่าน JSON ได้ที่หน้า Admin)"}
+                </div>
+              )}
+            </div>
+          </section>
+
+          {/* Practice Mode filtered by difficulty_level */}
+          <LessonPracticePanel
+            lessonId={lesson.id}
+            recommendedLevel={recommendedLevel}
+          />
         </div>
 
         {/* Right 4 cols: Drive PDF, NotebookLM Audio, Gemini Gem Tutor, ปพ.5 Exam */}

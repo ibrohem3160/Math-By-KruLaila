@@ -434,6 +434,14 @@ export async function loadStudentExamState(
     });
   }
 
+  const effectiveMaxPossibleScore =
+    activeAttemptPayload && activeAttemptPayload.questions.length > 0
+      ? activeAttemptPayload.questions.reduce(
+          (sum, q) => sum + (Number(q.points) || 1),
+          0
+        )
+      : maxPossibleScore;
+
   return {
     state: {
       session: {
@@ -450,7 +458,10 @@ export async function loadStudentExamState(
               : "แบบทดสอบก่อนเรียน"),
           time_limit_min: exam.time_limit_min,
           max_attempts: effectiveMaxAttempts,
-          questions_count: questions.length,
+          questions_count:
+            activeAttemptPayload && activeAttemptPayload.questions.length > 0
+              ? activeAttemptPayload.questions.length
+              : questions.length,
           lesson_id: exam.lesson_id,
           lesson_title: lesson?.title ?? "",
         },
@@ -458,9 +469,87 @@ export async function loadStudentExamState(
       server_now: new Date().toISOString(),
       attempts,
       best_score: computeBestScore(attempts),
-      max_possible_score: maxPossibleScore,
+      max_possible_score: effectiveMaxPossibleScore,
       active_attempt: activeAttemptPayload,
       reveal_review: revealReview,
     },
   };
+}
+
+/**
+ * คำนวณร้อยละคะแนน Pre-test สูงสุดของนักเรียนในบทเรียนที่ระบุ
+ * คืนค่า null หากนักเรียนยังไม่เคยส่ง Pre-test ของบทนี้
+ */
+export async function getStudentLessonPreTestScorePct(
+  student: AuthenticatedStudent,
+  lessonId: string
+): Promise<number | null> {
+  if (!hasServiceRoleKey() || !student.classroom?.id) return null;
+
+  const db = createServiceRoleClient();
+  const { data: preExams } = await db
+    .from("exams")
+    .select("id")
+    .eq("lesson_id", lessonId)
+    .eq("exam_type", "pre");
+
+  const examIds = (preExams ?? []).map((e) => e.id as string);
+  if (examIds.length === 0) return null;
+
+  const { data: sessions } = await db
+    .from("exam_sessions")
+    .select("id, exam_id")
+    .in("exam_id", examIds);
+
+  const sessionIds = (sessions ?? []).map((s) => s.id as string);
+  if (sessionIds.length === 0) return null;
+
+  const { data: attempts } = await db
+    .from("exam_attempts")
+    .select("id, status, total_score")
+    .eq("student_id", student.id)
+    .in("session_id", sessionIds)
+    .in("status", ["submitted", "graded"]);
+
+  const completed = attempts ?? [];
+  if (completed.length === 0) return null;
+
+  const attemptIds = completed.map((a) => a.id as string);
+  const { data: ansRows } = await db
+    .from("answers")
+    .select("attempt_id, question_id")
+    .in("attempt_id", attemptIds);
+
+  const { data: qRows } = await db
+    .from("questions")
+    .select("id, points")
+    .in("exam_id", examIds);
+
+  const pointMap = new Map<string, number>();
+  for (const q of qRows ?? []) {
+    pointMap.set(q.id as string, Number(q.points) || 1);
+  }
+
+  const maxByAttempt = new Map<string, number>();
+  for (const a of ansRows ?? []) {
+    const aid = a.attempt_id as string;
+    const pts = pointMap.get(a.question_id as string) ?? 1;
+    maxByAttempt.set(aid, (maxByAttempt.get(aid) ?? 0) + pts);
+  }
+
+  let bestPct: number | null = null;
+  for (const att of completed) {
+    const aid = att.id as string;
+    const maxPts = maxByAttempt.get(aid) ?? 0;
+    if (maxPts <= 0) continue;
+    const pct = Math.min(
+      100,
+      Math.max(0, ((Number(att.total_score) || 0) / maxPts) * 100)
+    );
+    if (bestPct === null || pct > bestPct) {
+      bestPct = pct;
+    }
+  }
+
+  return bestPct !== null ? Math.round(bestPct * 10) / 10 : null;
 }

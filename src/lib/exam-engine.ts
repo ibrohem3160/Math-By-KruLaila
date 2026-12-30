@@ -51,6 +51,7 @@ export interface QuestionRecord {
   graph_image_url: string | null;
   points: number;
   sort_order: number;
+  difficulty_level?: 1 | 2 | 3;
 }
 
 export interface RenderedParamsRecord {
@@ -70,6 +71,7 @@ export interface RenderedQuestionForStudent {
   q_type: QuestionType;
   points: number;
   question_order: number;
+  difficulty_level?: 1 | 2 | 3;
   prompt_latex: string;
   graph_image_url: string | null;
   choices: ChoiceTemplateItem[];
@@ -469,6 +471,10 @@ export function renderQuestionForStudent(
     q_type: question.q_type,
     points: Number(question.points) || 1,
     question_order: renderedParams.question_order,
+    difficulty_level:
+      question.difficulty_level === 1 || question.difficulty_level === 3
+        ? question.difficulty_level
+        : 2,
     prompt_latex: promptLatex,
     graph_image_url: question.graph_image_url,
     choices,

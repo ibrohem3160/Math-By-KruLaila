@@ -10,7 +10,7 @@ import {
   getCrossGradeLibraryEnabled,
   getLessonById,
 } from "@/lib/curriculum-server";
-import { getClassroomExamSessionsForStudent } from "@/lib/exam-server";
+import { getClassroomExamSessionsForStudent, getStudentLessonPreTestScorePct } from "@/lib/exam-server";
 import { LessonViewClient } from "@/components/lesson/LessonViewClient";
 
 export const metadata: Metadata = {
@@ -95,12 +95,15 @@ async function LessonPageContent({ params, searchParams }: LessonPageProps) {
   const isCrossGradeMode =
     isStudent && (isDifferentGrade || query.mode === "library");
 
-  const lessonExamSessions =
+  const [lessonExamSessions, preTestScorePct] =
     isStudent && !isCrossGradeMode
-      ? await getClassroomExamSessionsForStudent(studentSession.student, {
-          lessonId: lesson.id,
-        })
-      : [];
+      ? await Promise.all([
+          getClassroomExamSessionsForStudent(studentSession.student, {
+            lessonId: lesson.id,
+          }),
+          getStudentLessonPreTestScorePct(studentSession.student, lesson.id),
+        ])
+      : [[], null];
 
   return (
     <LessonViewClient
@@ -109,6 +112,7 @@ async function LessonPageContent({ params, searchParams }: LessonPageProps) {
       initialExpPoints={isStudent ? studentSession.student.exp_points : 0}
       isCrossGradeMode={isCrossGradeMode}
       examSessions={lessonExamSessions}
+      preTestScorePct={preTestScorePct}
     />
   );
 }

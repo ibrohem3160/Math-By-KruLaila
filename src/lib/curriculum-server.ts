@@ -12,6 +12,7 @@ import {
   type SubjectRecord,
   type SubjectType,
 } from "@/lib/curriculum";
+import { parseContentByLevel } from "@/lib/difficulty";
 
 async function getCurriculumDb() {
   if (hasServiceRoleKey()) {
@@ -56,6 +57,7 @@ interface RawLessonJoinRow {
   youtube_url: string | null;
   extra_videos_json: unknown;
   checkpoints_json: unknown;
+  content_by_level_json?: unknown;
   desmos_url: string | null;
   drive_pdf_url: string | null;
   notebooklm_audio_url: string | null;
@@ -115,6 +117,7 @@ function mapRawLesson(row: RawLessonJoinRow): LessonRecord {
     youtube_url: row.youtube_url,
     extra_videos_json: parseExtraVideos(row.extra_videos_json),
     checkpoints_json: parseCheckpoints(row.checkpoints_json),
+    content_by_level_json: parseContentByLevel(row.content_by_level_json),
     desmos_url: row.desmos_url,
     drive_pdf_url: row.drive_pdf_url,
     notebooklm_audio_url: row.notebooklm_audio_url,
@@ -165,6 +168,7 @@ export async function getSubjectsWithPublishedLessons(options?: {
       youtube_url,
       extra_videos_json,
       checkpoints_json,
+      content_by_level_json,
       desmos_url,
       drive_pdf_url,
       notebooklm_audio_url,
@@ -220,6 +224,7 @@ export async function getLessonById(
       youtube_url,
       extra_videos_json,
       checkpoints_json,
+      content_by_level_json,
       desmos_url,
       drive_pdf_url,
       notebooklm_audio_url,

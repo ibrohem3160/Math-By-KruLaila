@@ -17,6 +17,7 @@ import {
   Code2,
   Compass,
   ExternalLink,
+  FileJson,
   FileText,
   Globe,
   Headphones,
@@ -44,6 +45,7 @@ import {
   type VideoCheckpointItem,
 } from "@/lib/curriculum";
 import { AdminSubNav } from "./AdminSubNav";
+import { JsonBulkImportModal } from "./JsonBulkImportModal";
 
 interface AdminCurriculumManagerProps {
   adminEmail: string;
@@ -155,6 +157,7 @@ export function AdminCurriculumManager({
   const [cpExpReward, setCpExpReward] = useState("10");
 
   const [busyAction, setBusyAction] = useState<string | null>(null);
+  const [importModalOpen, setImportModalOpen] = useState(false);
   const [notice, setNotice] = useState<{
     type: "success" | "error";
     text: string;
@@ -702,20 +705,48 @@ export function AdminCurriculumManager({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={handleAdminLogout}
-          disabled={busyAction === "logout"}
-          className="inline-flex items-center gap-2 rounded-xl border border-border bg-background px-4 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-surface-muted disabled:opacity-60 cursor-pointer"
-        >
-          {busyAction === "logout" ? (
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-          ) : (
-            <LogOut className="h-4 w-4" aria-hidden="true" />
-          )}
-          ออกจากระบบครู
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setImportModalOpen(true)}
+            className="inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-accent-hover cursor-pointer"
+          >
+            <FileJson className="h-4 w-4" aria-hidden="true" />
+            Import บทเรียน &amp; ข้อสอบ (JSON)
+          </button>
+          <button
+            type="button"
+            onClick={handleAdminLogout}
+            disabled={busyAction === "logout"}
+            className="inline-flex items-center gap-2 rounded-xl border border-border bg-background px-4 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-surface-muted disabled:opacity-60 cursor-pointer"
+          >
+            {busyAction === "logout" ? (
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            ) : (
+              <LogOut className="h-4 w-4" aria-hidden="true" />
+            )}
+            ออกจากระบบครู
+          </button>
+        </div>
       </div>
+
+      <JsonBulkImportModal
+        open={importModalOpen}
+        onClose={() => setImportModalOpen(false)}
+        contextLabel={
+          lessonForm.id
+            ? `นำเข้าเข้าบทเรียนที่กำลังแก้ไข: "${lessonForm.title}" (หรือระบุ subject_code / chapter_no ใน JSON)`
+            : "สร้าง/อัปเดตบทเรียน 3 เลเวล, Checkpoints และคลังข้อสอบในคลิกเดียว"
+        }
+        targetLessonId={lessonForm.id}
+        targetSubjectId={selectedSubjectId || null}
+        onImported={async (summaryText) => {
+          showNotice("success", summaryText);
+          if (selectedSubjectId) {
+            await reloadSubjectDetails(selectedSubjectId);
+          }
+        }}
+      />
 
       <AdminSubNav />
 

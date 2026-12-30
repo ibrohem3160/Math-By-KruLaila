@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest, connection } from "next/server";
 import { requireAdminApi } from "@/lib/auth/admin";
 import { parseCheckpoints, parseExtraVideos } from "@/lib/curriculum";
+import { parseContentByLevel } from "@/lib/difficulty";
 
 const NO_CACHE = { "Cache-Control": "no-store, max-age=0" };
 
@@ -32,6 +33,7 @@ export async function GET(request: NextRequest) {
       youtube_url,
       extra_videos_json,
       checkpoints_json,
+      content_by_level_json,
       desmos_url,
       drive_pdf_url,
       notebooklm_audio_url,
@@ -67,6 +69,7 @@ interface LessonBody {
   youtube_url?: unknown;
   extra_videos_json?: unknown;
   checkpoints_json?: unknown;
+  content_by_level_json?: unknown;
   desmos_url?: unknown;
   drive_pdf_url?: unknown;
   notebooklm_audio_url?: unknown;
@@ -99,6 +102,7 @@ function buildLessonPayload(body: LessonBody) {
       youtube_url: cleanNullableUrl(body.youtube_url),
       extra_videos_json: parseExtraVideos(body.extra_videos_json),
       checkpoints_json: parseCheckpoints(body.checkpoints_json),
+      content_by_level_json: parseContentByLevel(body.content_by_level_json),
       desmos_url: cleanNullableUrl(body.desmos_url),
       drive_pdf_url: cleanNullableUrl(body.drive_pdf_url),
       notebooklm_audio_url: cleanNullableUrl(body.notebooklm_audio_url),

@@ -1,3 +1,5 @@
+import type { ContentByLevelJson } from "@/lib/difficulty";
+
 export type SubjectType = "basic" | "additional";
 
 export interface ExtraVideoItem {
@@ -41,6 +43,7 @@ export interface LessonRecord {
   youtube_url: string | null;
   extra_videos_json: ExtraVideoItem[];
   checkpoints_json: VideoCheckpointItem[];
+  content_by_level_json?: ContentByLevelJson;
   desmos_url: string | null;
   drive_pdf_url: string | null;
   notebooklm_audio_url: string | null;
