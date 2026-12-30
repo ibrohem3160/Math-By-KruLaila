@@ -5,6 +5,8 @@ import { usePathname } from "next/navigation";
 import {
   BookOpenCheck,
   ClipboardList,
+  FileSpreadsheet,
+  Gift,
   HardDrive,
   Radio,
   Sparkles,
@@ -14,32 +16,42 @@ import {
 const ADMIN_TABS = [
   {
     href: "/admin/students",
-    label: "นักเรียน & ปีการศึกษา",
+    label: "นักเรียน",
     icon: Users,
   },
   {
     href: "/admin/curriculum",
-    label: "หลักสูตร & บทเรียน",
+    label: "หลักสูตร",
     icon: BookOpenCheck,
   },
   {
     href: "/admin/exams",
-    label: "คลังข้อสอบ",
+    label: "ข้อสอบ",
     icon: ClipboardList,
   },
   {
     href: "/admin/exam-control",
-    label: "ควบคุมการสอบ",
+    label: "คุมสอบ",
     icon: Radio,
   },
   {
     href: "/admin/grading",
-    label: "ตรวจวิธีทำ AI",
+    label: "ตรวจ AI",
     icon: Sparkles,
   },
   {
+    href: "/admin/reports",
+    label: "ปพ.5 / วPA",
+    icon: FileSpreadsheet,
+  },
+  {
+    href: "/admin/rewards",
+    label: "ร้านค้า",
+    icon: Gift,
+  },
+  {
     href: "/admin/storage-cleanup",
-    label: "พื้นที่ Storage",
+    label: "Storage",
     icon: HardDrive,
   },
 ];

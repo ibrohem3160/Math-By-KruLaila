@@ -33,7 +33,10 @@ function NavLinks({ activePath }: { activePath: string | null }) {
                   activePath.startsWith("/dashboard") ||
                   activePath.startsWith("/library") ||
                   activePath.startsWith("/lessons") ||
-                  activePath.startsWith("/exams"))) ||
+                  activePath.startsWith("/exams") ||
+                  activePath.startsWith("/profile") ||
+                  activePath.startsWith("/leaderboard") ||
+                  activePath.startsWith("/rewards"))) ||
               (href === "/admin/students" && activePath.startsWith("/admin")));
 
         return (

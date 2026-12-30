@@ -6,12 +6,17 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   Award,
   BookOpen,
+  Gift,
   Globe,
   Loader2,
   LogOut,
   ShieldCheck,
+  Trophy,
+  UserRound,
 } from "lucide-react";
 import type { AuthenticatedStudent } from "@/lib/auth/student";
+import { computeLevelInfo } from "@/lib/gamification";
+import { StudentAvatar } from "./StudentAvatar";
 
 interface StudentShellHeaderProps {
   student: AuthenticatedStudent;
@@ -85,26 +90,45 @@ export function StudentShellHeader({
     ? `เทอม ${student.classroom.term.semester}/${student.classroom.term.year}`
     : "";
 
+  const levelInfo = computeLevelInfo(student.exp_points);
+
+  const navItems = [
+    { href: "/dashboard", label: `ห้องเรียน (${classroomLabel})`, icon: BookOpen },
+    ...(crossGradeLibraryEnabled
+      ? [{ href: "/library", label: "คลังทบทวน ม.1–ม.6", icon: Globe }]
+      : []),
+    { href: "/leaderboard", label: "Leaderboard", icon: Trophy },
+    { href: "/rewards", label: "ร้านค้าแลกสิทธิ์", icon: Gift },
+    { href: "/profile", label: "โปรไฟล์ของฉัน", icon: UserRound },
+  ];
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-surface p-5 shadow-xs sm:p-6">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-300">
-              <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-              {classroomLabel} {termLabel ? `• ${termLabel}` : ""}
-            </span>
-            <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-3 py-0.5 text-xs font-semibold text-amber-800 dark:text-amber-300">
-              <Award className="h-3.5 w-3.5" aria-hidden="true" />
-              {student.exp_points.toLocaleString("th-TH")} EXP
-            </span>
+        <div className="flex items-center gap-4">
+          <StudentAvatar
+            avatarUrl={student.avatar_url}
+            alt={student.nickname || student.full_name}
+            size="lg"
+          />
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+                <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                {classroomLabel} {termLabel ? `• ${termLabel}` : ""}
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-3 py-0.5 text-xs font-semibold text-amber-800 dark:text-amber-300">
+                <Award className="h-3.5 w-3.5" aria-hidden="true" />
+                Lv.{levelInfo.level} • {student.exp_points.toLocaleString("th-TH")} EXP
+              </span>
+            </div>
+            <h1 className="mt-2 font-heading text-2xl font-bold text-foreground sm:text-3xl">
+              สวัสดี, {student.nickname || student.full_name}
+            </h1>
+            <p className="mt-0.5 text-sm text-muted">
+              {student.full_name} • รหัสนักเรียน {student.student_code}
+            </p>
           </div>
-          <h1 className="mt-2.5 font-heading text-2xl font-bold text-foreground sm:text-3xl">
-            สวัสดี, {student.nickname || student.full_name}
-          </h1>
-          <p className="mt-0.5 text-sm text-muted">
-            {student.full_name} • รหัสนักเรียน {student.student_code}
-          </p>
         </div>
 
         <button
@@ -122,36 +146,28 @@ export function StudentShellHeader({
         </button>
       </div>
 
-      {/* Hybrid Navigation Tabs */}
+      {/* Student Portal Tabs */}
       <nav
-        aria-label="แท็บการเรียนรู้แบบ Hybrid"
-        className="flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-surface p-2 shadow-xs"
+        aria-label="แท็บการเรียนรู้และ Gamification"
+        className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-border bg-surface p-2 shadow-xs"
       >
-        <Link
-          href="/dashboard"
-          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors ${
-            pathname === "/dashboard"
-              ? "bg-accent text-white shadow-xs"
-              : "text-muted hover:bg-surface-muted hover:text-foreground"
-          }`}
-        >
-          <BookOpen className="h-4 w-4" aria-hidden="true" />
-          ห้องเรียนของฉัน ({classroomLabel})
-        </Link>
-
-        {crossGradeLibraryEnabled ? (
-          <Link
-            href="/library"
-            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors ${
-              pathname === "/library"
-                ? "bg-accent text-white shadow-xs"
-                : "text-muted hover:bg-surface-muted hover:text-foreground"
-            }`}
-          >
-            <Globe className="h-4 w-4" aria-hidden="true" />
-            คลังทบทวน ม.1–ม.6 (Cross-Grade Library)
-          </Link>
-        ) : null}
+        {navItems.map(({ href, label, icon: Icon }) => {
+          const isActive = pathname === href;
+          return (
+            <Link
+              key={href}
+              href={href}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors sm:text-sm ${
+                isActive
+                  ? "bg-accent text-white shadow-xs"
+                  : "text-muted hover:bg-surface-muted hover:text-foreground"
+              }`}
+            >
+              <Icon className="h-4 w-4" aria-hidden="true" />
+              {label}
+            </Link>
+          );
+        })}
       </nav>
     </div>
   );
