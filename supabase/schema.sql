@@ -324,11 +324,13 @@ as $$
   select
     (select auth.uid()) is not null
     and coalesce((select auth.jwt() ->> 'email'), '') <> ''
-    and lower((select auth.jwt() ->> 'email')) = lower(
-      coalesce(
-        (select trim(both '"' from value::text) from public.system_settings where key = 'admin_email'),
-        ''
-      )
+    and lower((select auth.jwt() ->> 'email')) = any (
+      select lower(trim(e))
+      from unnest(string_to_array(
+        coalesce((select trim(both '"' from value::text) from public.system_settings where key = 'admin_email'), ''),
+        ','
+      )) as e
+      where trim(e) <> ''
     );
 $$;
 
