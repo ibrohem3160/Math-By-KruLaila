@@ -1,7 +1,7 @@
 # Handoff Document — เว็บไซต์ "คณิตศาสตร์ Byครูลัยลา"
 
 > เอกสารส่งมอบงานสำหรับคุณครูลัยลา, ผู้พัฒนาต่อ และ AI Coding Agent ที่มารับช่วงต่อโปรเจกต์
-> อัปเดตล่าสุด: 30 ธันวาคม 2569 (หลังเสร็จสิ้น Sprint 0–6 และตั้งค่า Supabase / Vercel / GitHub `SITE_URL` แล้ว)
+> อัปเดตล่าสุด: 30 ธันวาคม 2569 (Production Live + ฟีเจอร์ปรับระดับ 3 เลเวล & JSON Bulk Import)
 
 ---
 
@@ -9,8 +9,10 @@
 
 - **Repository:** `https://github.com/ibrohem3160/Math-By-KruLaila.git`
 - **Branch หลัก:** `main`
-- **สถานะโค้ด:** พัฒนาครบทั้ง **Sprint 0 – Sprint 6** แล้ว (`npm run lint` และ `npm run build` ผ่าน 100%, 52 routes, working tree สะอาด)
-- **สถานะ Cloud:** สร้างโปรเจกต์ **Supabase** (รัน SQL/Realtime/Storage ครบแล้ว), สร้างโปรเจกต์ **Vercel** (ตั้งค่า Env 4 ตัวแล้ว รอเชื่อมต่อ GitHub & Deploy ครั้งแรก), และตั้งตัวแปร **`SITE_URL`** ใน GitHub Actions แล้ว
+- **Production URL:** https://math-by-krulaila.vercel.app (`/api/health` → `200 OK`)
+- **สถานะโค้ด:** พัฒนาครบ **Sprint 0 – Sprint 6** + **Adaptive 3-Level Difficulty & JSON Bulk Import** (`npm run lint` และ `npm run build` ผ่าน 100%, 53 routes)
+- **สถานะ Cloud:** Supabase (`ACTIVE_HEALTHY`, Google Sign-In พร้อม, รัน SQL ครบทุกไฟล์ + migration `add_difficulty_levels.sql` + seed 8 ชุดข้อสอบ 40 ข้อ), Vercel (Deploy จริงแล้ว, Env ครบทั้ง 6 ตัว), GitHub Actions (`SITE_URL` ตั้งแล้ว)
+- **แอดมินที่เปิดสิทธิ์ร่วมกันแล้ว:** `ibrohem3160@gmail.com`, `krula574254@gmail.com` (ทั้งใน Supabase `system_settings.admin_email` และ Vercel `NEXT_PUBLIC_ADMIN_EMAIL`)
 - **เอกสารอ้างอิงคู่กัน:**
   - สเปกแม่บท: [SPEC.md](./SPEC.md)
   - คู่มือติดตั้งและ Deploy ฉบับเต็ม: [README.md](./README.md)
@@ -19,6 +21,9 @@
 ### ประวัติ Commit ล่าสุดบน GitHub (`origin/main`)
 
 ```text
+e3d3830 feat(adaptive): add 3-level difficulty content/questions, Pre-test level recommendation, and JSON bulk import
+afea204 chore(db): add idempotent M2/M6 checkpoints and 8 dynamic exams (40 questions)
+cb77851 docs: update HANDOFF.md with live Supabase/Vercel provisioning status
 0a317ed chore(db): support comma-separated emails in private.is_admin()
 099a684 docs: add HANDOFF.md summary of completed sprints and next steps
 4d0593b chore(sprint-6): polish mobile UX, audit security/RLS, and add deployment README
@@ -73,6 +78,11 @@ d61c3a0 feat(sprint-0): initialize Next.js, Dark/Light theme, KaTeX, Supabase, a
   - ตรวจครบทั้ง 33 API routes: ยืนยันการตรวจสิทธิ์ฝั่ง Server (`requireAdminApi` / `getVerifiedStudentSession`), ไม่ส่ง `answer_key_json` หรือ `room_code_4digit` ก่อน `reveal_answers = true`, กัน Path Traversal ใน `storage-cleanup`, กันรับ EXP Checkpoint ซ้ำผ่าน HTTP-only cookie
   - ปรับ Mobile UX (360px) ใน `globals.css`, `Navbar.tsx`, `StudentExamClient.tsx`, `YouTubeCheckpointPlayer.tsx`
   - เขียน [README.md](./README.md) ภาษาไทยครบทุกขั้นตอน
+- **Adaptive 3-Level Difficulty & JSON Bulk Import (`e3d3830`)**
+  - [supabase/migrations/add_difficulty_levels.sql](./supabase/migrations/add_difficulty_levels.sql): เพิ่ม `lessons.content_by_level_json`, `questions.difficulty_level` (`1–3`), และ `exams.level_mix_json`
+  - `src/lib/difficulty.ts`: แปลง/ตรวจสอบข้อมูล 3 เลเวล, แนะนำเลเวลจาก Pre-test (`<50%` → L1, `50–79%` → L2, `≥80%` → L3), สุ่มข้อสอบตามสัดส่วน `level_mix_json`
+  - หน้า `/lessons/[id]`: แถบสลับ `[ปูพื้นฐาน] [มาตรฐาน สสวท.] [ท้าทาย]` + ป้าย **"แนะนำสำหรับคุณ"** + `LessonPracticePanel` กรองทำโจทย์ตามระดับ (`/api/student/practice/[lessonId]`)
+  - หน้า `/admin/curriculum` & `/admin/exams`: ปุ่ม **Import บทเรียน & ข้อสอบ (JSON)** (`JsonBulkImportModal.tsx` + `/api/admin/import-json`) พร้อม Preview KaTeX ก่อนยืนยันบันทึก และกำหนดสัดส่วนสุ่ม L1/L2/L3 ในชุดข้อสอบ
 
 ---
 
@@ -108,26 +118,27 @@ d61c3a0 feat(sprint-0): initialize Next.js, Dark/Light theme, KaTeX, Supabase, a
 - **Organization:** `ibrohem3160's Org` (`ibntnefwkykyppltdwkc`)
 - **Project:** `math-by-krulaila` (Ref: `lkbbpbjsgdwwadoskbct`, Region: `ap-southeast-1`, Status: `ACTIVE_HEALTHY`)
 - **Project URL:** `https://lkbbpbjsgdwwadoskbct.supabase.co`
-- **ฐานข้อมูล & SQL:** รันครบทั้ง 4 สคริปต์แล้ว (`schema.sql`, `seed_m2_m6_term2.sql`, `storage_setup.sql`, `sprint5_rewards_rpc.sql`) และเปิด Realtime publication สำหรับ `public.exam_sessions`, `public.exam_attempts`
-- **การอัปเกรดสิทธิ์ Admin:** อัปเดตฟังก์ชัน `private.is_admin()` ทั้งใน DB จริงและใน `supabase/schema.sql` (`0a317ed`) ให้รองรับหลายอีเมลคั่นด้วย comma (`,`) สอดคล้องกับ `src/lib/auth/admin.ts`
+- **ฐานข้อมูล & SQL:** รันครบทุกไฟล์แล้ว (`schema.sql`, `seed_m2_m6_term2.sql`, `storage_setup.sql`, `sprint5_rewards_rpc.sql`, `seed_content_and_exams_m2_m6.sql`, `migrations/add_difficulty_levels.sql`) และเปิด Realtime publication สำหรับ `public.exam_sessions`, `public.exam_attempts`
+- **Google Sign-In:** เปิดใช้งานแล้ว (`302` → Google OAuth) และทดสอบล็อกอินจริงเข้า `/admin/students` ผ่านเรียบร้อย
+- **การอัปเกรดสิทธิ์ Admin:** อัปเดตฟังก์ชัน `private.is_admin()` ให้รองรับหลายอีเมลคั่นด้วย comma (`,`) และตั้งแอดมินร่วมเป็น `ibrohem3160@gmail.com,krula574254@gmail.com`
 - **ข้อมูลที่ยืนยันแล้วใน DB:**
-  - `academic_terms = 1` (`2/2569` active)
-  - `subjects = 4` (`ค22102`, `ค22202`, `ค33102`, `ค33202`)
-  - `obec_indicators = 13`, `lessons = 15`, `reward_items = 4`
-  - `system_settings = 3` (`admin_email = "ibrohem3160@gmail.com"`, `cross_grade_library_enabled = true`, `default_student_pin = "1234"`)
+  - `academic_terms = 1` (`2/2569` active), `classrooms = 1` (ม.2/1), `students = 4`
+  - `subjects = 4` (`ค22102`, `ค22202`, `ค33102`, `ค33202`), `obec_indicators = 13`
+  - `lessons = 15` (ครบ 30 Checkpoints, 13 บทมี Desmos/GeoGebra, 4 บทหลักมีสรุป 3 เลเวลแล้ว)
+  - `exams = 8` ชุดใหม่ (`40` ข้อ: L1=16, L2=8, L3=16, ชุดละ 10 คะแนน) + `reward_items = 4`
+  - `system_settings = 3` (`admin_email = "ibrohem3160@gmail.com,krula574254@gmail.com"`, `cross_grade_library_enabled = true`, `default_student_pin = "1234"`)
 - **Storage Bucket:** `student-work` (`public: false`, `file_size_limit: 524288` bytes)
 - **Security Advisor:** `0` Errors, `1` Warning (`0029_authenticated_security_definer_function_executable` บน `public.approve_reward_redemption` — ตั้งใจคงไว้และมี guard ในฟังก์ชัน `current_user <> 'service_role' and not (select private.is_admin())` ดูรายละเอียด: https://supabase.com/docs/guides/database/database-linter?lint=0029_authenticated_security_definer_function_executable)
 
-### 5.2 Vercel (สร้างโปรเจกต์แล้ว — รอเชื่อม GitHub & Deploy ครั้งแรก)
+### 5.2 Vercel (Deploy Production สำเร็จแล้ว — Auto-Deploy จาก GitHub `main`)
 - **Team:** `RDAccOnine` (`team_fJJSqeRQwUQA5VwKIvjxcCg9`, plan `hobby`)
 - **Project:** `math-by-krulaila` (ID: `prj_aV48h1VEvZDqrjSYZeAvYknSWS6o`, Framework: `nextjs`, Node: `26.x`)
-- **สถานะ Deploy:** `live: false` (ยังไม่ได้เชื่อม GitHub repo เพราะทีมยังไม่ได้ติดตั้ง GitHub Integration บน Vercel)
-- **Deployment Protection:** `ssoProtection: all_except_custom_domains` (ต้องปรับหากต้องการให้ GitHub Actions ยิง `/api/health` ได้โดยไม่ติดหน้าล็อกอิน Vercel)
-- **Environment Variables ที่ตั้งค่าไว้แล้ว** (`production`, `preview`, `development`):
-  - `NEXT_PUBLIC_SUPABASE_URL`
-  - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
-  - `NEXT_PUBLIC_ADMIN_EMAIL` (`ibrohem3160@gmail.com`)
-  - `NEXT_PUBLIC_SITE_URL` (`https://math-by-krulaila.vercel.app`)
+- **Production URL:** https://math-by-krulaila.vercel.app (Publicly accessible `HTTP 200`, `/api/health` → `200 OK`)
+- **Git Link:** เชื่อมต่อ `ibrohem3160/Math-By-KruLaila` (`main`) แล้ว
+- **Environment Variables ครบทั้ง 6 ตัวบน Production:**
+  - `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_ADMIN_EMAIL` (`ibrohem3160@gmail.com,krula574254@gmail.com`), `NEXT_PUBLIC_SITE_URL` (`https://math-by-krulaila.vercel.app`)
+  - `SUPABASE_SERVICE_ROLE_KEY` *(Secret/Sensitive: `production`, `preview`)*
+  - `GEMINI_API_KEY` *(Secret/Sensitive: `production`, `preview`)*
 
 ### 5.3 GitHub Actions Keep-Alive
 - ตั้งค่า Repository Variable **`SITE_URL`** = `https://math-by-krulaila.vercel.app` บน `ibrohem3160/Math-By-KruLaila` เรียบร้อยแล้ว
@@ -136,37 +147,27 @@ d61c3a0 feat(sprint-0): initialize Next.js, Dark/Light theme, KaTeX, Supabase, a
 
 ## 6. สิ่งที่ต้องทำต่อ (Next Steps Checklist)
 
-### 6.1 ตั้งค่า Supabase (เหลือเฉพาะ Auth)
+### 6.1 ตั้งค่า Supabase & Auth (เสร็จสมบูรณ์แล้ว ✅)
 - [x] สร้างโปรเจกต์ Supabase Free Tier (`math-by-krulaila` / `lkbbpbjsgdwwadoskbct`, `ap-southeast-1`)
-- [x] รัน SQL ครบทั้ง 4 ไฟล์ (`schema.sql`, `seed_m2_m6_term2.sql`, `storage_setup.sql`, `sprint5_rewards_rpc.sql`)
+- [x] รัน SQL และ Migration ครบทุกไฟล์ + seed ม.2 & ม.6 (15 บท / 30 Checkpoints / 8 ชุดข้อสอบ 40 ข้อ / สรุป 3 เลเวล)
 - [x] เปิด Realtime สำหรับ `public.exam_sessions` และ `public.exam_attempts`
-- [x] ตั้ง `system_settings.admin_email` เริ่มต้นเป็น `ibrohem3160@gmail.com` และรองรับหลายอีเมลคั่นด้วย `,`
-- [ ] เปิด Google Sign-In ใน **Authentication → Providers → Google**
-- [ ] ตั้งค่า **Authentication → URL Configuration**:
-  - **Site URL:** `https://math-by-krulaila.vercel.app`
-  - **Redirect URLs:** `https://math-by-krulaila.vercel.app/auth/callback`
+- [x] เปิด Google Sign-In + URL Configuration และทดสอบล็อกอินจริงผ่านแล้ว
+- [x] เพิ่มแอดมินร่วมเป็น `ibrohem3160@gmail.com,krula574254@gmail.com`
 
-### 6.2 Deploy ขึ้น Vercel & เปิดใช้งาน Keep-Alive
-- [x] สร้างโปรเจกต์ Vercel `math-by-krulaila` (`prj_aV48h1VEvZDqrjSYZeAvYknSWS6o`) ภายใต้ทีม `RDAccOnine`
-- [x] ตั้งค่า Env 4 ตัวแรก (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_ADMIN_EMAIL`, `NEXT_PUBLIC_SITE_URL`)
-- [x] เพิ่มตัวแปร `SITE_URL` ใน GitHub → **Settings → Secrets and variables → Actions**
-- [ ] เชื่อมต่อ GitHub Integration บน Vercel (**Settings → Git** → เลือก `ibrohem3160/Math-By-KruLaila`, branch `main`) **หรือ** Deploy ผ่าน CLI (`npx.cmd vercel login` แล้ว `npx.cmd vercel --prod`)
-- [ ] เพิ่ม Secret Env บน Vercel แล้วกด **Redeploy**:
-  - `SUPABASE_SERVICE_ROLE_KEY` *(Server-only)*
-  - `GEMINI_API_KEY` *(Server-only)*
-  - `GEMINI_MODEL` *(Optional, default `gemini-2.5-flash`)*
-- [ ] ปรับ **Deployment Protection** ของ Vercel (ปัจจุบันเป็น `ssoProtection: all_except_custom_domains`) เพื่อไม่ให้ GitHub Actions ติดหน้าล็อกอิน Vercel เวลายิง `/api/health` (หรือใช้ custom domain / bypass secret)
-- [ ] กด **Run workflow** ในแท็บ GitHub Actions เพื่อยืนยันว่า `/api/health` ตอบ `200 OK`
+### 6.2 Vercel Deploy & Keep-Alive
+- [x] เชื่อมต่อ GitHub (`ibrohem3160/Math-By-KruLaila`, `main`) และ Deploy Production สำเร็จ (https://math-by-krulaila.vercel.app)
+- [x] เพิ่ม Secret Env `SUPABASE_SERVICE_ROLE_KEY` และ `GEMINI_API_KEY` บน `production`/`preview` และ Redeploy แล้ว
+- [x] ตั้งตัวแปร `SITE_URL` ใน GitHub Actions และยืนยัน `/api/health` ตอบ `200 OK` แบบสาธารณะ
+- [ ] กด **Run workflow** ทดสอบ `.github/workflows/keep-alive.yml` ในแท็บ GitHub Actions 1 ครั้ง
 
-### 6.3 เพิ่มอีเมลคุณครูลัยลาเป็น Admin ร่วม (ทำเมื่อพร้อม)
-- [ ] อัปเดตอีเมลแบบคั่นด้วย comma (ไม่เว้นวรรคเกินจำเป็น) ทั้ง **2 ที่**:
-  1. **Vercel Env:** `NEXT_PUBLIC_ADMIN_EMAIL` = `ibrohem3160@gmail.com,<อีเมลคุณครูลัยลา>` แล้ว Redeploy
-  2. **Supabase DB:** `public.system_settings` แถว `key = 'admin_email'` ให้เป็นค่าเดียวกัน (เช่น `ibrohem3160@gmail.com,<อีเมลคุณครูลัยลา>`)
+### 6.3 สิทธิ์คุณครูลัยลาใน Google Cloud
+- [x] เพิ่ม `krula574254@gmail.com` ใน Supabase `system_settings.admin_email` และ Vercel `NEXT_PUBLIC_ADMIN_EMAIL` + Redeploy แล้ว
+- [ ] ตรวจสอบใน **Google Cloud Console → Google Auth Platform → Audience** ว่าเพิ่ม `krula574254@gmail.com` ใน **Test users** (หรือกด **Publish app**) แล้ว
 
 ### 6.4 เตรียมข้อมูลนำร่องเทอม 2/2569 (ม.2 & ม.6)
-- [ ] `/admin/students`: สร้างห้องเรียน ม.2 และ ม.6 → นำเข้ารายชื่อนักเรียนจาก Excel (`.xlsx`)
-- [ ] `/admin/curriculum`: ใส่ลิงก์ YouTube (Unlisted), คลิปเสริม, Checkpoints, Desmos/GeoGebra, Drive PDF, NotebookLM Audio และ Gemini Gem ประจำบท
-- [ ] `/admin/exams`: สร้างชุดข้อสอบ Pre-test / Post-test (ตั้ง Dynamic Math Parameters และรูบริกสำหรับข้อ `photo`)
+- [ ] `/admin/students`: นำเข้ารายชื่อนักเรียนห้อง ม.2 & ม.6 ให้ครบ (ตอนนี้มี 1 ห้อง ม.2/1 จำนวน 4 คน)
+- [ ] `/admin/curriculum`: ใส่ลิงก์ YouTube จริง (Unlisted), คลิปเสริม, Drive PDF, NotebookLM Audio และ Gemini Gem ประจำบท
+- [ ] `/admin/curriculum` / `/admin/exams`: ใช้ปุ่ม **Import JSON** เติมเนื้อหา 3 เลเวลและข้อสอบในบทที่เหลือ (เช่น ม.2 บทที่ 2–4 และ ม.6 บทที่ 1–2)
 
 ### 6.5 ทดสอบ End-to-End QA ก่อนเปิดใช้จริง
 - [ ] ทดสอบล็อกอินซ้อน 2 เครื่อง → เครื่องเก่าต้องถูกดีดออกทันที (`/login?reason=session_replaced`)
