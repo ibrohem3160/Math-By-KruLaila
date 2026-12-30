@@ -70,7 +70,7 @@ export default function HomePage() {
         <div className="space-y-6 lg:col-span-7">
           <div className="inline-flex items-center gap-2 rounded-full border border-accent/25 bg-accent-soft px-3.5 py-1.5 text-xs font-semibold text-accent">
             <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-            Sprint 0: Project Setup &amp; Foundation พร้อมใช้งาน
+            Sprint 1: Database Schema &amp; Dual Auth พร้อมใช้งาน
           </div>
 
           <h1 className="font-heading text-3xl font-bold leading-tight tracking-tight text-foreground sm:text-5xl">
@@ -86,22 +86,36 @@ export default function HomePage() {
 
           <div className="flex flex-wrap items-center gap-3">
             <Link
-              href="/math-test"
+              href="/login"
               className="inline-flex items-center gap-2 rounded-xl bg-accent px-5 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-accent-hover"
             >
-              <Sigma className="h-4 w-4" aria-hidden="true" />
-              ทดสอบสมการ KaTeX
+              เข้าสู่ระบบนักเรียน (รหัส + PIN)
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+
+            <Link
+              href="/admin/login"
+              className="inline-flex items-center gap-2 rounded-xl border border-border bg-surface px-5 py-3 text-sm font-semibold text-foreground shadow-xs transition-colors hover:bg-surface-muted"
+            >
+              สำหรับคุณครู (Admin)
+            </Link>
+
+            <Link
+              href="/math-test"
+              className="inline-flex items-center gap-2 rounded-xl border border-border bg-surface px-4 py-3 text-sm font-medium text-muted shadow-xs transition-colors hover:bg-surface-muted hover:text-foreground"
+            >
+              <Sigma className="h-4 w-4 text-accent" aria-hidden="true" />
+              ทดสอบสมการ KaTeX
             </Link>
 
             <a
               href="/api/health"
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-2 rounded-xl border border-border bg-surface px-5 py-3 text-sm font-semibold text-foreground shadow-xs transition-colors hover:bg-surface-muted"
+              className="inline-flex items-center gap-2 rounded-xl border border-border bg-surface px-4 py-3 text-sm font-medium text-muted shadow-xs transition-colors hover:bg-surface-muted hover:text-foreground"
             >
               <Activity className="h-4 w-4 text-emerald-500" aria-hidden="true" />
-              ตรวจสอบ /api/health
+              /api/health
             </a>
           </div>
         </div>
