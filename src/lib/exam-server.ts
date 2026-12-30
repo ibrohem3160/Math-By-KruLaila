@@ -219,7 +219,11 @@ interface AnswerDbRow {
   question_id: string;
   rendered_params_json: RenderedParamsRecord;
   student_response_json: StudentResponseJson;
+  photo_storage_path: string | null;
+  ai_draft_score: number | string | null;
+  ai_draft_feedback: string | null;
   final_score: number | string | null;
+  is_graded: boolean;
 }
 
 export async function loadStudentExamState(
@@ -320,7 +324,7 @@ export async function loadStudentExamState(
     const { data: answerRows } = await db
       .from("answers")
       .select(
-        "id, attempt_id, question_id, rendered_params_json, student_response_json, final_score"
+        "id, attempt_id, question_id, rendered_params_json, student_response_json, photo_storage_path, ai_draft_score, ai_draft_feedback, final_score, is_graded"
       )
       .eq("attempt_id", inProgressAttempt.id)
       .returns<AnswerDbRow[]>();
@@ -329,13 +333,22 @@ export async function loadStudentExamState(
     for (const ans of answerRows ?? []) {
       const q = questionMap.get(ans.question_id);
       if (!q) continue;
-      renderedQuestions.push(
-        renderQuestionForStudent(
+      let signedUrl: string | null = null;
+      if (ans.photo_storage_path) {
+        const { data: signed } = await db.storage
+          .from("student-work")
+          .createSignedUrl(ans.photo_storage_path, 3600);
+        signedUrl = signed?.signedUrl ?? null;
+      }
+      renderedQuestions.push({
+        ...renderQuestionForStudent(
           q,
           ans.rendered_params_json,
           ans.student_response_json
-        )
-      );
+        ),
+        photo_storage_path: ans.photo_storage_path,
+        photo_signed_url: signedUrl,
+      });
     }
     renderedQuestions.sort((a, b) => a.question_order - b.question_order);
 
@@ -367,7 +380,7 @@ export async function loadStudentExamState(
     const { data: allAnswers } = await db
       .from("answers")
       .select(
-        "id, attempt_id, question_id, rendered_params_json, student_response_json, final_score"
+        "id, attempt_id, question_id, rendered_params_json, student_response_json, photo_storage_path, ai_draft_score, ai_draft_feedback, final_score, is_graded"
       )
       .in("attempt_id", submittedIds)
       .returns<AnswerDbRow[]>();
@@ -385,16 +398,29 @@ export async function loadStudentExamState(
         .map((ans) => {
           const q = questionMap.get(ans.question_id);
           if (!q) return null;
-          const rendered = renderQuestionForStudent(
+          const rendered = {
+            ...renderQuestionForStudent(
+              q,
+              ans.rendered_params_json,
+              ans.student_response_json
+            ),
+            photo_storage_path: ans.photo_storage_path,
+          };
+          const baseReview = gradeQuestionAnswer(
             q,
             ans.rendered_params_json,
             ans.student_response_json
           );
-          const review = gradeQuestionAnswer(
-            q,
-            ans.rendered_params_json,
-            ans.student_response_json
-          );
+          const review: GradedAnswerReview =
+            q.q_type === "photo" && ans.is_graded
+              ? {
+                  ...baseReview,
+                  earned_score: Number(ans.final_score) || 0,
+                  is_correct: (Number(ans.final_score) || 0) >= baseReview.max_points,
+                  explanation_latex:
+                    ans.ai_draft_feedback ?? baseReview.explanation_latex,
+                }
+              : baseReview;
           return { question: rendered, review };
         })
         .filter((item): item is NonNullable<typeof item> => item !== null)

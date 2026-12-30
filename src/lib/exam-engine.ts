@@ -34,6 +34,8 @@ export interface AnswerKeyJson {
   accepted_answers?: string[];
   // For q_type = "step"
   steps?: StepKeyItem[];
+  // For q_type = "photo"
+  rubric?: string;
   // Optional explanation shown on reveal_answers = true
   explanation_latex?: string;
 }
@@ -73,6 +75,8 @@ export interface RenderedQuestionForStudent {
   choices: ChoiceTemplateItem[];
   steps: Array<{ id: string; label_latex: string }>;
   saved_response: StudentResponseJson;
+  photo_storage_path?: string | null;
+  photo_signed_url?: string | null;
 }
 
 export interface GradedAnswerReview {
@@ -635,13 +639,16 @@ export function gradeQuestionAnswer(
     };
   }
 
-  // q_type = "photo" (graded in Sprint 4 via Gemini AI + Teacher review)
+  // q_type = "photo" (graded via Gemini AI draft + Teacher confirmation)
+  const rubricText = key.rubric
+    ? interpolateMathTemplate(key.rubric, vars)
+    : null;
   return {
     question_id: question.id,
     earned_score: 0,
     max_points: maxPoints,
     is_correct: false,
-    correct_display: "รอตรวจแสดงวิธีทำ",
+    correct_display: rubricText ?? "ตรวจแสดงวิธีทำจากรูปถ่ายสมุด",
     explanation_latex: explanationLatex,
   };
 }

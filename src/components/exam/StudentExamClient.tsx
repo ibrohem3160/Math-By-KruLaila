@@ -27,6 +27,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { MathRenderer } from "@/components/MathRenderer";
+import { PhotoWorkUploader } from "@/components/exam/PhotoWorkUploader";
 import { createClient } from "@/lib/supabase/client";
 import type { StudentExamStatePayload } from "@/lib/exam-server";
 import type {
@@ -43,8 +44,12 @@ function formatTimer(seconds: number): string {
 
 function isQuestionAnswered(
   q: RenderedQuestionForStudent,
-  resp: StudentResponseJson | undefined
+  resp: StudentResponseJson | undefined,
+  hasUploadedPhoto?: boolean
 ): boolean {
+  if (q.q_type === "photo") {
+    return Boolean(hasUploadedPhoto || q.photo_storage_path);
+  }
   if (!resp) return false;
   if (q.q_type === "mc") return Boolean(resp.choice_id);
   if (q.q_type === "fill") return Boolean(resp.text?.trim());
@@ -76,6 +81,21 @@ export function StudentExamClient({
     const map: Record<string, StudentResponseJson> = {};
     for (const q of initialState.active_attempt?.questions ?? []) {
       map[q.question_id] = q.saved_response ?? {};
+    }
+    return map;
+  });
+
+  const [uploadedPhotos, setUploadedPhotos] = useState<
+    Record<string, { path: string; url: string | null }>
+  >(() => {
+    const map: Record<string, { path: string; url: string | null }> = {};
+    for (const q of initialState.active_attempt?.questions ?? []) {
+      if (q.photo_storage_path) {
+        map[q.question_id] = {
+          path: q.photo_storage_path,
+          url: q.photo_signed_url ?? null,
+        };
+      }
     }
     return map;
   });
@@ -115,10 +135,18 @@ export function StudentExamClient({
 
     if (next.active_attempt) {
       const map: Record<string, StudentResponseJson> = {};
+      const photoMap: Record<string, { path: string; url: string | null }> = {};
       for (const q of next.active_attempt.questions) {
         map[q.question_id] = q.saved_response ?? {};
+        if (q.photo_storage_path) {
+          photoMap[q.question_id] = {
+            path: q.photo_storage_path,
+            url: q.photo_signed_url ?? null,
+          };
+        }
       }
       setResponses(map);
+      setUploadedPhotos(photoMap);
       setTabSwitchCount(next.active_attempt.tab_switch_count);
       const expiresMs = new Date(next.active_attempt.expires_at).getTime();
       const serverNowMs = new Date(next.server_now).getTime();
@@ -242,7 +270,12 @@ export function StudentExamClient({
 
       if (!isAutoTimeUp) {
         const unansweredCount = currentAttempt.questions.filter(
-          (q) => !isQuestionAnswered(q, responses[q.question_id])
+          (q) =>
+            !isQuestionAnswered(
+              q,
+              responses[q.question_id],
+              Boolean(uploadedPhotos[q.question_id]?.path)
+            )
         ).length;
         const msg =
           unansweredCount > 0
@@ -285,6 +318,7 @@ export function StudentExamClient({
     [
       examState.active_attempt,
       responses,
+      uploadedPhotos,
       saveAnswerNow,
       sessionId,
       syncFromServerState,
@@ -442,7 +476,11 @@ export function StudentExamClient({
   if (activeAttempt && currentQuestion) {
     const currentResp = responses[currentQuestion.question_id] ?? {};
     const answeredTotal = activeQuestions.filter((q) =>
-      isQuestionAnswered(q, responses[q.question_id])
+      isQuestionAnswered(
+        q,
+        responses[q.question_id],
+        Boolean(uploadedPhotos[q.question_id]?.path)
+      )
     ).length;
 
     return (
@@ -540,7 +578,11 @@ export function StudentExamClient({
         {/* Question Number Pills */}
         <div className="flex flex-wrap gap-1.5">
           {activeQuestions.map((q, idx) => {
-            const answered = isQuestionAnswered(q, responses[q.question_id]);
+            const answered = isQuestionAnswered(
+              q,
+              responses[q.question_id],
+              Boolean(uploadedPhotos[q.question_id]?.path)
+            );
             const isCurrent = idx === currentIndex;
             return (
               <button
@@ -703,13 +745,34 @@ export function StudentExamClient({
             ) : null}
 
             {currentQuestion.q_type === "photo" ? (
-              <div className="rounded-xl border border-dashed border-border bg-background p-4 text-sm text-muted">
-                ข้อสอบอัปโหลดรูปสมุดแสดงวิธีทำจะเปิดใช้งานใน Sprint 4 (โค้ดมุมกระดาษของคุณคือ{" "}
-                <strong className="font-mono text-foreground">
-                  {activeAttempt.paper_code}
-                </strong>
-                )
-              </div>
+              <PhotoWorkUploader
+                key={currentQuestion.question_id}
+                sessionId={sessionId}
+                attemptId={activeAttempt.id}
+                questionId={currentQuestion.question_id}
+                paperCode={activeAttempt.paper_code}
+                initialPhotoUrl={
+                  uploadedPhotos[currentQuestion.question_id]?.url ??
+                  currentQuestion.photo_signed_url ??
+                  null
+                }
+                initialStoragePath={
+                  uploadedPhotos[currentQuestion.question_id]?.path ??
+                  currentQuestion.photo_storage_path ??
+                  null
+                }
+                onUploaded={(storagePath, signedUrl) => {
+                  setUploadedPhotos((prev) => ({
+                    ...prev,
+                    [currentQuestion.question_id]: {
+                      path: storagePath,
+                      url: signedUrl,
+                    },
+                  }));
+                  setSaveState("saved");
+                  void notifyAdminRealtime();
+                }}
+              />
             ) : null}
           </div>
 

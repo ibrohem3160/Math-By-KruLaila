@@ -5,7 +5,9 @@ import { usePathname } from "next/navigation";
 import {
   BookOpenCheck,
   ClipboardList,
+  HardDrive,
   Radio,
+  Sparkles,
   Users,
 } from "lucide-react";
 
@@ -27,8 +29,18 @@ const ADMIN_TABS = [
   },
   {
     href: "/admin/exam-control",
-    label: "ห้องควบคุมการสอบ Realtime",
+    label: "ควบคุมการสอบ",
     icon: Radio,
+  },
+  {
+    href: "/admin/grading",
+    label: "ตรวจวิธีทำ AI",
+    icon: Sparkles,
+  },
+  {
+    href: "/admin/storage-cleanup",
+    label: "พื้นที่ Storage",
+    icon: HardDrive,
   },
 ];
 
@@ -38,7 +50,7 @@ export function AdminSubNav() {
   return (
     <nav
       aria-label="เมนูผู้ดูแลระบบ"
-      className="flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-surface p-2 shadow-xs"
+      className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-border bg-surface p-2 shadow-xs"
     >
       {ADMIN_TABS.map(({ href, label, icon: Icon }) => {
         const isActive = pathname.startsWith(href);
@@ -46,7 +58,7 @@ export function AdminSubNav() {
           <Link
             key={href}
             href={href}
-            className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-semibold transition-colors ${
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-colors sm:text-sm ${
               isActive
                 ? "bg-accent text-white shadow-xs"
                 : "text-muted hover:bg-surface-muted hover:text-foreground"

@@ -115,6 +115,8 @@ interface QuestionFormState {
   fill_tolerance: string;
   // Step fields
   steps: StepKeyItem[];
+  // Photo rubric
+  photo_rubric: string;
   // Explanation
   explanation_latex: string;
 }
@@ -128,6 +130,7 @@ const DYNAMIC_PRESETS: Array<{
   correct_choice_id?: string;
   fill_expression?: string;
   steps?: StepKeyItem[];
+  photo_rubric?: string;
   explanation_latex: string;
 }> = [
   {
@@ -197,6 +200,23 @@ const DYNAMIC_PRESETS: Array<{
     explanation_latex:
       "หาจำนวนสองจำนวนที่บวกกันได้ ${{b}}$ และคูณกันได้ ${{c}}$ คือ ${{p}}$ และ ${{q}}$",
   },
+  {
+    label: "แสดงวิธีทำสมการกำลังสอง (ถ่ายรูป)",
+    q_type: "photo",
+    prompt_latex:
+      "จงแสดงวิธีทำในการแยกตัวประกอบและหาคำตอบของสมการ $x^2 - {{b}}x + {{c}} = 0$",
+    param_template: {
+      vars: {
+        p: { min: 1, max: 5 },
+        q: { min: 2, max: 7 },
+      },
+      computed: { b: "p + q", c: "p * q" },
+    },
+    photo_rubric:
+      "เกณฑ์ 5 คะแนน: แยกตัวประกอบได้ถูกต้องเป็น $(x-{{p}})(x-{{q}})=0$ (2 คะแนน), ตั้งสมการแต่ละวงเล็บเท่ากับ 0 (1 คะแนน), สรุปคำตอบ $x={{p}}$ หรือ $x={{q}}$ ครบทั้งสองค่า (2 คะแนน)",
+    explanation_latex:
+      "คำตอบที่ถูกต้องคือ $x = {{p}}$ หรือ $x = {{q}}$",
+  },
 ];
 
 function createEmptyQuestionForm(nextOrder = 1): QuestionFormState {
@@ -221,6 +241,7 @@ function createEmptyQuestionForm(nextOrder = 1): QuestionFormState {
       { id: "s1", label_latex: "ขั้นที่ 1:", expression: "", tolerance: 0.01 },
       { id: "s2", label_latex: "ขั้นที่ 2:", expression: "", tolerance: 0.01 },
     ],
+    photo_rubric: "",
     explanation_latex: "",
   };
 }
@@ -260,6 +281,7 @@ function questionToFormState(q: QuestionRecord): QuestionFormState {
             { id: "s1", label_latex: "ขั้นที่ 1:", expression: "", tolerance: 0.01 },
             { id: "s2", label_latex: "ขั้นที่ 2:", expression: "", tolerance: 0.01 },
           ],
+    photo_rubric: q.answer_key_json?.rubric ?? "",
     explanation_latex: q.answer_key_json?.explanation_latex ?? "",
   };
 }
@@ -468,7 +490,10 @@ export function AdminExamsManager({
                   steps: qForm.steps,
                   explanation_latex: qForm.explanation_latex,
                 }
-              : { explanation_latex: qForm.explanation_latex },
+              : {
+                  rubric: qForm.photo_rubric,
+                  explanation_latex: qForm.explanation_latex,
+                },
       graph_image_url: qForm.graph_image_url.trim() || null,
       points: Number(qForm.points) || 1,
       sort_order: 1,
@@ -552,6 +577,7 @@ export function AdminExamsManager({
       correct_choice_id: preset.correct_choice_id ?? prev.correct_choice_id,
       fill_expression: preset.fill_expression ?? prev.fill_expression,
       steps: preset.steps ?? prev.steps,
+      photo_rubric: preset.photo_rubric ?? prev.photo_rubric,
       explanation_latex: preset.explanation_latex,
     }));
     setPreviewSeed(`seed-${Date.now()}`);
@@ -596,6 +622,7 @@ export function AdminExamsManager({
                 explanation_latex: qForm.explanation_latex.trim() || undefined,
               }
             : {
+                rubric: qForm.photo_rubric.trim() || undefined,
                 explanation_latex: qForm.explanation_latex.trim() || undefined,
               };
 
@@ -687,7 +714,7 @@ export function AdminExamsManager({
     mc: "ปรนัย 4 ตัวเลือก",
     fill: "เติมคำตอบ",
     step: "Step-by-step อัตโนมัติ",
-    photo: "อัปโหลดรูปวิธีทำ (Sprint 4)",
+    photo: "อัปโหลดรูปวิธีทำ",
   };
 
   return (
@@ -1096,7 +1123,7 @@ export function AdminExamsManager({
                     <option value="mc">ปรนัย 4 ตัวเลือก (mc)</option>
                     <option value="fill">เติมคำตอบตรวจอัตโนมัติ (fill)</option>
                     <option value="step">แสดงขั้นตอนเติมคำอัตโนมัติ (step)</option>
-                    <option value="photo">อัปโหลดรูปวิธีทำ (photo - Sprint 4)</option>
+                    <option value="photo">อัปโหลดรูปสมุดแสดงวิธีทำ (photo)</option>
                   </select>
                 </div>
 
@@ -1328,6 +1355,26 @@ export function AdminExamsManager({
                       </button>
                     </div>
                   ))}
+                </div>
+              ) : null}
+
+              {qForm.q_type === "photo" ? (
+                <div className="space-y-2 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3.5">
+                  <label className="block text-xs font-semibold text-foreground">
+                    เกณฑ์การให้คะแนน / รูบริกสำหรับ Gemini AI และคุณครู (รองรับ KaTeX และ {"{{var}}"})
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={qForm.photo_rubric}
+                    onChange={(e) =>
+                      setQForm((p) => ({ ...p, photo_rubric: e.target.value }))
+                    }
+                    placeholder="เช่น เกณฑ์ 5 คะแนน: ตั้งสมการถูก (2 คะแนน), ย้ายข้างและคำนวณถูก (2 คะแนน), สรุปคำตอบพร้อมหน่วย (1 คะแนน)"
+                    className="w-full rounded-lg border border-border bg-surface p-2.5 text-sm text-foreground"
+                  />
+                  <p className="text-[11px] text-muted">
+                    ระบบจะสร้างโค้ดมุมกระดาษ (เช่น #M2-84K) และย่อรูปฝั่งมือถือให้ ≤ 150 KB อัตโนมัติก่อนอัปโหลดขึ้น bucket student-work
+                  </p>
                 </div>
               ) : null}
 
