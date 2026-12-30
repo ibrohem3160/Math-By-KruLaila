@@ -1,5 +1,6 @@
 "use client";
 
+import { Suspense } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -18,9 +19,47 @@ const navItems = [
   { href: "/admin/students", label: "คุณครู", icon: ShieldCheck },
 ];
 
-export function Navbar() {
-  const pathname = usePathname();
+function NavLinks({ activePath }: { activePath: string | null }) {
+  return (
+    <nav aria-label="เมนูหลัก" className="flex items-center gap-1">
+      {navItems.map(({ href, label, icon: Icon }) => {
+        const isActive =
+          activePath !== null &&
+          (href === "/"
+            ? activePath === "/"
+            : activePath.startsWith(href) ||
+              (href === "/login" &&
+                (activePath.startsWith("/student") ||
+                  activePath.startsWith("/dashboard") ||
+                  activePath.startsWith("/library") ||
+                  activePath.startsWith("/lessons"))) ||
+              (href === "/admin/students" && activePath.startsWith("/admin")));
 
+        return (
+          <Link
+            key={href}
+            href={href}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-2 text-sm font-medium transition-colors sm:px-3 ${
+              isActive
+                ? "bg-accent-soft text-accent"
+                : "text-muted hover:bg-surface-muted hover:text-foreground"
+            }`}
+          >
+            <Icon className="h-4 w-4" aria-hidden="true" />
+            <span className="hidden sm:inline">{label}</span>
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
+function ActiveNavLinks() {
+  const pathname = usePathname();
+  return <NavLinks activePath={pathname} />;
+}
+
+export function Navbar() {
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-surface/85 backdrop-blur-md">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
@@ -42,31 +81,9 @@ export function Navbar() {
         </Link>
 
         <div className="flex items-center gap-1.5 sm:gap-2">
-          <nav aria-label="เมนูหลัก" className="flex items-center gap-1">
-            {navItems.map(({ href, label, icon: Icon }) => {
-              const isActive =
-                href === "/"
-                  ? pathname === "/"
-                  : pathname.startsWith(href) ||
-                    (href === "/login" && pathname.startsWith("/student")) ||
-                    (href === "/admin/students" && pathname.startsWith("/admin"));
-
-              return (
-                <Link
-                  key={href}
-                  href={href}
-                  className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-2 text-sm font-medium transition-colors sm:px-3 ${
-                    isActive
-                      ? "bg-accent-soft text-accent"
-                      : "text-muted hover:bg-surface-muted hover:text-foreground"
-                  }`}
-                >
-                  <Icon className="h-4 w-4" aria-hidden="true" />
-                  <span className="hidden sm:inline">{label}</span>
-                </Link>
-              );
-            })}
-          </nav>
+          <Suspense fallback={<NavLinks activePath={null} />}>
+            <ActiveNavLinks />
+          </Suspense>
 
           <ThemeToggle />
         </div>

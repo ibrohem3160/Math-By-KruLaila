@@ -46,7 +46,7 @@ export function StudentLoginForm() {
         return;
       }
 
-      router.push("/student");
+      router.push("/dashboard");
       router.refresh();
     } catch {
       setError("ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้ กรุณาลองใหม่อีกครั้ง");

@@ -1,0 +1,158 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import {
+  Award,
+  BookOpen,
+  Globe,
+  Loader2,
+  LogOut,
+  ShieldCheck,
+} from "lucide-react";
+import type { AuthenticatedStudent } from "@/lib/auth/student";
+
+interface StudentShellHeaderProps {
+  student: AuthenticatedStudent;
+  crossGradeLibraryEnabled: boolean;
+}
+
+export function StudentShellHeader({
+  student,
+  crossGradeLibraryEnabled,
+}: StudentShellHeaderProps) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  // Single Active Session watcher (ดีดเครื่องเก่าออกทันทีถ้าล็อกอินซ้อนบนเครื่องอื่น)
+  useEffect(() => {
+    let active = true;
+
+    async function verifyActiveSession() {
+      try {
+        const res = await fetch("/api/auth/student/me", { cache: "no-store" });
+        if (!active) return;
+
+        if (res.status === 401) {
+          const payload = (await res.json()) as { reason?: string };
+          router.replace(
+            payload.reason === "session_replaced"
+              ? "/login?reason=session_replaced"
+              : "/login"
+          );
+        }
+      } catch {
+        // Ignore transient network drops
+      }
+    }
+
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        void verifyActiveSession();
+      }
+    };
+    const handleFocus = () => void verifyActiveSession();
+    const intervalId = window.setInterval(() => void verifyActiveSession(), 15000);
+
+    window.addEventListener("focus", handleFocus);
+    document.addEventListener("visibilitychange", handleVisibility);
+
+    return () => {
+      active = false;
+      window.clearInterval(intervalId);
+      window.removeEventListener("focus", handleFocus);
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
+  }, [router]);
+
+  async function handleLogout() {
+    setLoggingOut(true);
+    try {
+      await fetch("/api/auth/student/logout", { method: "POST" });
+    } finally {
+      router.replace("/login");
+      router.refresh();
+    }
+  }
+
+  const classroomLabel = student.classroom
+    ? `ม.${student.classroom.grade_level}/${student.classroom.room_number}`
+    : "ยังไม่ระบุห้อง";
+
+  const termLabel = student.classroom?.term
+    ? `เทอม ${student.classroom.term.semester}/${student.classroom.term.year}`
+    : "";
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-surface p-5 shadow-xs sm:p-6">
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+              <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+              {classroomLabel} {termLabel ? `• ${termLabel}` : ""}
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-3 py-0.5 text-xs font-semibold text-amber-800 dark:text-amber-300">
+              <Award className="h-3.5 w-3.5" aria-hidden="true" />
+              {student.exp_points.toLocaleString("th-TH")} EXP
+            </span>
+          </div>
+          <h1 className="mt-2.5 font-heading text-2xl font-bold text-foreground sm:text-3xl">
+            สวัสดี, {student.nickname || student.full_name}
+          </h1>
+          <p className="mt-0.5 text-sm text-muted">
+            {student.full_name} • รหัสนักเรียน {student.student_code}
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleLogout}
+          disabled={loggingOut}
+          className="inline-flex items-center gap-2 rounded-xl border border-border bg-background px-4 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-surface-muted disabled:opacity-60 cursor-pointer"
+        >
+          {loggingOut ? (
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+          ) : (
+            <LogOut className="h-4 w-4" aria-hidden="true" />
+          )}
+          ออกจากระบบ
+        </button>
+      </div>
+
+      {/* Hybrid Navigation Tabs */}
+      <nav
+        aria-label="แท็บการเรียนรู้แบบ Hybrid"
+        className="flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-surface p-2 shadow-xs"
+      >
+        <Link
+          href="/dashboard"
+          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors ${
+            pathname === "/dashboard"
+              ? "bg-accent text-white shadow-xs"
+              : "text-muted hover:bg-surface-muted hover:text-foreground"
+          }`}
+        >
+          <BookOpen className="h-4 w-4" aria-hidden="true" />
+          ห้องเรียนของฉัน ({classroomLabel})
+        </Link>
+
+        {crossGradeLibraryEnabled ? (
+          <Link
+            href="/library"
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors ${
+              pathname === "/library"
+                ? "bg-accent text-white shadow-xs"
+                : "text-muted hover:bg-surface-muted hover:text-foreground"
+            }`}
+          >
+            <Globe className="h-4 w-4" aria-hidden="true" />
+            คลังทบทวน ม.1–ม.6 (Cross-Grade Library)
+          </Link>
+        ) : null}
+      </nav>
+    </div>
+  );
+}

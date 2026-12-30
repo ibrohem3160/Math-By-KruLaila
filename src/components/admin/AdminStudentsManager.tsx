@@ -30,6 +30,8 @@ import {
   Users,
 } from "lucide-react";
 
+import { AdminSubNav } from "./AdminSubNav";
+
 interface AcademicTerm {
   id: string;
   year: number;
@@ -815,6 +817,9 @@ export function AdminStudentsManager({
           ออกจากระบบครู
         </button>
       </div>
+
+      {/* Admin Sub-Navigation */}
+      <AdminSubNav />
 
       {/* Status Notice */}
       {notice ? (
